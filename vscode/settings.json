@@ -411,5 +411,6 @@
             "readOnly": false
         }
     ],
-    "window.commandCenter": true
+    "window.commandCenter": true,
+    "claudeCode.preferredLocation": "panel"
 }

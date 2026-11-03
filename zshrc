@@ -672,3 +672,4 @@ export USE_GKE_GCLOUD_AUTH_PLUGIN=True
 
 # Added by Antigravity CLI installer
 export PATH="/home/efazati/.local/bin:$PATH"
+export PATH="$HOME/.tfenv/bin:$PATH"
