@@ -65,7 +65,12 @@ assign [class="(?i)^slack$"]  $w6
 for_window [class="(?i)^slack$" title="^(?i)huddle"] floating enable, resize set 900px 610px, move position center
 assign [class="TelegramDesktop"]       $w6
 assign [class="telegram"]       $w6
-for_window [class="TelegramDesktop"] resize set width 30 ppt
+for_window [class="TelegramDesktop" title="^(?!Media viewer$)"] resize set width 30 ppt
+# Media viewer (opened image/video) floats instead of tiling.
+# $mod+i toggles it in/out of the scratchpad.
+for_window [class="TelegramDesktop" title="^Media viewer$"] floating enable, mark "tgmedia", resize set 80 ppt 85 ppt, move position center
+bindsym $mod+i [con_mark="tgmedia"] scratchpad show
+bindsym $mod+Shift+i [con_mark="tgmedia"] move scratchpad
 
 assign [class="signal"]        $w6
 for_window [class="signal"] resize set width 480
