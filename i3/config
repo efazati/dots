@@ -385,3 +385,19 @@ exec --no-startup-id ~/bin/synergy-start.sh
 # exec --no-startup-id "gromit-mpx"
 #exec --no-startup-id "google-chrome"
 exec --no-startup-id xautolock -time 3 -locker lock
+
+# --- VLC overlay: see-through over everything (picom), one key in and out: $mod+Shift+u
+exec_always --no-startup-id "pgrep -x picom >/dev/null || picom -b --config ~/.config/picom/picom.conf"
+# size, place and make see-through to the pointer only once per window (see vlc-overlay new)
+for_window [class="vlc" title="VLC media player"] exec --no-startup-id "sleep 0.5; ~/bin/vlc-overlay new"
+bindsym $mod+y exec --no-startup-id ~/bin/vlc-overlay toggle
+bindsym $mod+Shift+y exec --no-startup-id ~/bin/vlc-overlay away
+bindsym $mod+u exec --no-startup-id ~/bin/vlc-overlay click
+bindsym $mod+Shift+u exec --no-startup-id ~/bin/vlc-overlay mode
+bindsym $mod+Shift+f exec --no-startup-id ~/bin/vlc-overlay fill
+bindsym $mod+n exec --no-startup-id ~/bin/vlc-overlay play
+bindsym $mod+j exec --no-startup-id ~/bin/vlc-overlay seek -10
+bindsym $mod+k exec --no-startup-id ~/bin/vlc-overlay seek 10
+bindsym $mod+minus exec --no-startup-id ~/bin/vlc-overlay opacity -10
+bindsym $mod+equal exec --no-startup-id ~/bin/vlc-overlay opacity 10
+bindsym $mod+BackSpace exec --no-startup-id ~/bin/vlc-overlay hide

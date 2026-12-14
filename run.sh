@@ -68,6 +68,8 @@ ln -s $(realpath ./i3) $HOME/.config/
 ln -s $(realpath ./polybar) $HOME/.config/
 ln -s $(realpath ./rofi) $HOME/.config/
 ln -s $(realpath ./dunst) $HOME/.config/
+ln -s $(realpath ./picom) $HOME/.config/
+mkdir -p $HOME/bin && ln -sf $(realpath ./bin/vlc-overlay) $HOME/bin/
 # Link the conf file, not the dir: ~/.config/fontconfig usually already exists
 # as a real directory, and then linking the dir silently does nothing.
 mkdir -p $HOME/.config/fontconfig/conf.d

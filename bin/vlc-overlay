@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""VLC as a see-through overlay in i3.
+
+  vlc-overlay click   toggle click-through: clicks over VLC reach the window below
+  vlc-overlay away    click-through on, focus back to the tiled window
+  vlc-overlay here    click-through off, focus VLC
+  vlc-overlay toggle  here when VLC is not focused, away when it is
+  vlc-overlay new     size and place a VLC window i3 has not seen before, then away
+  vlc-overlay mode    the one key: ordinary VLC -> full-screen see-through overlay, and back
+  vlc-overlay hide    toggle the overlay between invisible and its set opacity
+  vlc-overlay fill    toggle the overlay between filling the screen and its own size
+
+"fill" is not VLC's fullscreen: that one hides everything else on the
+workspace and keeps focus, which is the opposite of an overlay. This only
+makes the floating window as big as the workspace, bars left visible.
+
+An ordinary VLC carries the X property _VLC_NORMAL, which picom's opacity-rule
+checks: i3 marks are invisible to picom, so the flag has to live on the window.
+
+With focus_follows_mouse on, merely passing the pointer over VLC would take
+focus from the browser underneath; click-through is also what stops that,
+since the pointer then never enters VLC at all. So "away" is VLC's resting
+state and "here" the only way into it.
+  vlc-overlay play    play/pause
+  vlc-overlay seek N  seek N seconds (negative goes back)
+  vlc-overlay opacity N  change VLC opacity when not focused by N percent
+
+Transparency itself is picom's (opacity-rule on class vlc). Click-through is
+not something picom can do: X sends a click to whatever window sits under the
+pointer however transparent it looks, so this empties the input shape of the
+i3 frame around VLC. Setting it on VLC's own window is not enough, the click
+would then land on i3's frame, not on Firefox.
+"""
+import ctypes, os, subprocess, sys
+
+STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "vlc-overlay-click")
+MPRIS = ["dbus-send", "--session", "--type=method_call",
+         "--dest=org.mpris.MediaPlayer2.vlc", "/org/mpris/MediaPlayer2"]
+
+
+def notify(msg):
+    subprocess.run(["notify-send", "-t", "1500", "VLC", msg])
+
+
+def vlc_windows():
+    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "^vlc$"],
+                       capture_output=True, text=True)
+    return [int(w) for w in r.stdout.split()]
+
+
+def frame_of(x, dpy, win):
+    root, parent = ctypes.c_ulong(), ctypes.c_ulong()
+    kids, n = ctypes.POINTER(ctypes.c_ulong)(), ctypes.c_uint()
+    while True:
+        x.XQueryTree(dpy, ctypes.c_ulong(win), ctypes.byref(root), ctypes.byref(parent),
+                     ctypes.byref(kids), ctypes.byref(n))
+        if kids:
+            x.XFree(kids)
+        if parent.value in (0, root.value):
+            return win
+        win = parent.value
+
+
+def click(want=None):
+    x = ctypes.CDLL("libX11.so.6")
+    xe = ctypes.CDLL("libXext.so.6")
+    x.XOpenDisplay.restype = ctypes.c_void_p
+    dpy = ctypes.c_void_p(x.XOpenDisplay(None))
+    through = (not os.path.exists(STATE)) if want is None else want
+    SHAPE_INPUT, SHAPE_SET = 2, 0
+    wins = vlc_windows()
+    if not wins:
+        notify("VLC باز نیست")
+        return
+    for w in wins:
+        f = ctypes.c_ulong(frame_of(x, dpy, w))
+        if through:
+            # an empty input region: the window is still drawn, never hit
+            xe.XShapeCombineRectangles(dpy, f, SHAPE_INPUT, 0, 0, None, 0, SHAPE_SET, 0)
+        else:
+            # mask None puts the default (the whole window) back
+            xe.XShapeCombineMask(dpy, f, SHAPE_INPUT, 0, 0, ctypes.c_ulong(0), SHAPE_SET)
+    x.XFlush(dpy)
+    x.XCloseDisplay(dpy)
+    if through:
+        open(STATE, "w").close()
+        subprocess.run(["i3-msg", "-q", "focus tiling"])
+        if want is None:
+            notify("کلیک از روی VLC رد می‌شود")
+    else:
+        if os.path.exists(STATE):
+            os.remove(STATE)
+        subprocess.run(["i3-msg", "-q", '[class="vlc"] floating enable, sticky enable, focus'])
+        if want is None:
+            notify("VLC دوباره کلیک می‌گیرد")
+
+
+def set_opacity(val):
+    import re
+    conf = os.path.expanduser("~/.config/picom/picom.conf")
+    text = open(conf).read()
+    m = re.search(r'"(\d+):class_g = .vlc. && !focused[^"]*"', text)
+    old = int(m.group(1))
+    text = text[:m.start(1)] + str(val) + text[m.end(1):]
+    open(conf, "w").write(text)
+    subprocess.run(["pkill", "-x", "picom"])
+    subprocess.run(["sleep", "0.3"])
+    subprocess.Popen(["picom", "-b", "--config", conf], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return old
+
+
+def hide():
+    # the film out of sight for a moment (sound keeps playing): opacity to 0,
+    # and the level it had is kept so the same key puts it back
+    saved = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "vlc-overlay-opacity")
+    if os.path.exists(saved):
+        set_opacity(int(open(saved).read()))
+        os.remove(saved)
+        notify("VLC دوباره دیده می‌شود")
+    else:
+        old = set_opacity(0)
+        if old == 0:
+            return
+        open(saved, "w").write(str(old))
+        notify("VLC پنهان شد")
+
+
+def opacity(step):
+    # picom reads opacity-rule only at start, so the rule is rewritten and
+    # picom restarted: a blink of the screen, but no second source of truth
+    import re
+    conf = os.path.expanduser("~/.config/picom/picom.conf")
+    text = open(conf).read()
+    m = re.search(r'"(\d+):class_g = .vlc. && !focused[^"]*"', text)
+    val = max(10, min(100, int(m.group(1)) + step))
+    text = text[:m.start(1)] + str(val) + text[m.end(1):]
+    open(conf, "w").write(text)
+    subprocess.run(["pkill", "-x", "picom"])
+    subprocess.run(["sleep", "0.3"])
+    subprocess.Popen(["picom", "-b", "--config", conf], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    notify(f"شفافیت VLC: {100 - val}%")
+
+
+SEEN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "vlc-overlay-seen")
+
+
+def new():
+    # A new VLC opens as an ordinary window; "mode" is the one key that turns
+    # it into the overlay. Flagged once per window, since i3 runs for_window
+    # again on every title change and VLC retitles itself with each file.
+    seen = set(open(SEEN).read().split()) if os.path.exists(SEEN) else set()
+    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "VLC media player"],
+                       capture_output=True, text=True)
+    fresh = [w for w in r.stdout.split() if w not in seen]
+    for w in fresh:
+        subprocess.run(["xprop", "-id", w, "-f", "_VLC_NORMAL", "32c", "-set", "_VLC_NORMAL", "1"])
+    with open(SEEN, "a") as f:
+        f.write("".join(w + "\n" for w in fresh))
+
+
+def mode():
+    wins = vlc_windows()
+    if not wins:
+        notify("VLC باز نیست")
+        return
+    to_normal = os.path.exists(STATE) or not is_normal(wins[0])
+    if to_normal:
+        if os.path.exists(STATE):
+            click(False)
+        for w in wins:
+            subprocess.run(["xprop", "-id", str(w), "-f", "_VLC_NORMAL", "32c", "-set", "_VLC_NORMAL", "1"])
+            subprocess.run(["i3-msg", "-q", f"[id={w}] floating disable, sticky disable, border pixel 1"])
+        notify("VLC معمولی شد")
+    else:
+        import json
+        ws = [x for x in json.loads(subprocess.run(["i3-msg", "-t", "get_workspaces"],
+              capture_output=True, text=True).stdout) if x["focused"]][0]["rect"]
+        for w in wins:
+            subprocess.run(["xprop", "-id", str(w), "-remove", "_VLC_NORMAL"])
+        # VLC's own fullscreen (f) would hide everything under it, so it is
+        # left first; the window is then made as big as the screen instead
+        subprocess.run(["i3-msg", "-q", '[class="vlc" title="VLC media player"] fullscreen disable, '
+                        "floating enable, sticky enable, border pixel 0, "
+                        f'resize set {ws["width"]} px {ws["height"]} px, move position {ws["x"]} px {ws["y"]} px'])
+        click(True)
+        notify("VLC روی صفحه شد (overlay)")
+
+
+def is_normal(w):
+    r = subprocess.run(["xprop", "-id", str(w), "_VLC_NORMAL"], capture_output=True, text=True)
+    return "= 1" in r.stdout
+
+
+def tree_rect(wid):
+    import json
+    tree = json.loads(subprocess.run(["i3-msg", "-t", "get_tree"], capture_output=True, text=True).stdout)
+    stack = [tree]
+    while stack:
+        n = stack.pop()
+        if n.get("window") == wid:
+            return n["rect"]
+        stack += n.get("nodes", []) + n.get("floating_nodes", [])
+
+
+def fill():
+    import json
+    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "VLC media player"],
+                       capture_output=True, text=True)
+    if not r.stdout.split():
+        notify("VLC باز نیست")
+        return
+    w = int(r.stdout.split()[0])
+    ws = [x for x in json.loads(subprocess.run(["i3-msg", "-t", "get_workspaces"],
+                                               capture_output=True, text=True).stdout) if x["focused"]][0]["rect"]
+    cur = tree_rect(w)
+    saved = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"vlc-overlay-size-{w}")
+    if abs(cur["width"] - ws["width"]) < 8 and abs(cur["height"] - ws["height"]) < 8 and os.path.exists(saved):
+        x, y, wd, ht = open(saved).read().split()
+        os.remove(saved)
+    else:
+        open(saved, "w").write(f'{cur["x"]} {cur["y"]} {cur["width"]} {cur["height"]}')
+        x, y, wd, ht = ws["x"], ws["y"], ws["width"], ws["height"]
+    subprocess.run(["i3-msg", "-q", f"[id={w}] floating enable, resize set {wd} px {ht} px, move position {x} px {y} px"])
+
+
+def vlc_focused():
+    # this xdotool (Ubuntu 22.04) has no getwindowclassname, so xprop reads it
+    w = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True).stdout.strip()
+    if not w:
+        return False
+    r = subprocess.run(["xprop", "-id", w, "WM_CLASS"], capture_output=True, text=True)
+    return '"vlc"' in r.stdout.lower()
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "click":
+        click()
+    elif cmd == "hide":
+        hide()
+    elif cmd == "fill":
+        fill()
+    elif cmd == "mode":
+        mode()
+    elif cmd == "new":
+        new()
+    elif cmd == "away":
+        click(True)
+    elif cmd == "toggle":
+        click(vlc_focused())
+    elif cmd == "here":
+        click(False)
+    elif cmd == "play":
+        subprocess.run(MPRIS + ["org.mpris.MediaPlayer2.Player.PlayPause"])
+    elif cmd == "seek":
+        us = int(float(sys.argv[2]) * 1_000_000)
+        subprocess.run(MPRIS + ["org.mpris.MediaPlayer2.Player.Seek", f"int64:{us}"])
+    elif cmd == "opacity":
+        opacity(int(sys.argv[2]))
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+
+main()
