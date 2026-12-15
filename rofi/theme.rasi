@@ -1,0 +1,117 @@
+/* Deputy dark: the polybar palette, for rofi 1.7.
+ * One card, a search field on top, rows with a rounded highlight. Used by
+ * every rofi on this machine (apps, windows, speaker, VPN, handy). */
+* {
+    bg:        #1C1F26;
+    bg-alt:    #252A33;
+    bg-sel:    #2E3440;
+    fg:        #E6E9EF;
+    fg-dim:    #8B93A1;
+    accent:    #F0C674;
+    green:     #A3D977;
+    red:       #EF6B73;
+    border:    #343A46;
+
+    background-color: transparent;
+    text-color:       @fg;
+    font:             "Noto Sans 11";
+}
+window {
+    width:            640px;
+    location:         center;
+    anchor:           center;
+    y-offset:         -80px;
+    background-color: @bg;
+    border:           1px;
+    border-color:     @border;
+    border-radius:    12px;
+    padding:          14px;
+}
+mainbox {
+    spacing:  12px;
+    children: [ inputbar, message, listview, mode-switcher ];
+}
+inputbar {
+    background-color: @bg-alt;
+    border-radius:    8px;
+    padding:          10px 12px;
+    spacing:          10px;
+    children:         [ prompt, entry, num-filtered-rows ];
+}
+prompt {
+    text-color: @accent;
+}
+entry {
+    placeholder:       "Search…";
+    placeholder-color: @fg-dim;
+    cursor:            text;
+}
+num-filtered-rows {
+    text-color: @fg-dim;
+}
+message {
+    background-color: @bg-alt;
+    border-radius:    8px;
+    padding:          8px 12px;
+}
+textbox {
+    text-color: @fg-dim;
+}
+listview {
+    lines:        9;
+    columns:      1;
+    fixed-height: false;
+    spacing:      2px;
+    scrollbar:    false;
+    cycle:        true;
+}
+element {
+    padding:       8px 10px;
+    spacing:       10px;
+    border-radius: 8px;
+    children:      [ element-icon, element-text ];
+}
+element-icon {
+    size:           22px;
+    vertical-align: 0.5;
+}
+element-text {
+    vertical-align:   0.5;
+    highlight:        bold #F0C674;
+    text-color:       inherit;
+}
+element normal.normal, element alternate.normal {
+    background-color: transparent;
+    text-color:       @fg;
+}
+element normal.active, element alternate.active {
+    text-color: @green;
+}
+element normal.urgent, element alternate.urgent {
+    text-color: @red;
+}
+element selected.normal {
+    background-color: @bg-sel;
+    text-color:       @fg;
+}
+element selected.active {
+    background-color: @bg-sel;
+    text-color:       @green;
+}
+element selected.urgent {
+    background-color: @red;
+    text-color:       @bg;
+}
+mode-switcher {
+    spacing: 6px;
+}
+button {
+    padding:          6px;
+    border-radius:    8px;
+    background-color: @bg-alt;
+    text-color:       @fg-dim;
+}
+button selected {
+    background-color: @bg-sel;
+    text-color:       @accent;
+}
