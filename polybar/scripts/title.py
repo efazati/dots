@@ -72,7 +72,7 @@ def layout_tag(parent):
     name = LAYOUT.get((parent or {}).get("layout"), "")
     if not name:
         return ""
-    return "%%{A1:i3-msg -q layout toggle all:}%%{F#8B93A1}%%{T5}%s%%{T-}%%{F-}%%{A}  " % name
+    return "%%{A1:i3-msg -q layout toggle all; i3-msg -q -t send_tick:}%%{F#8B93A1}%%{T5}%s%%{T-}%%{F-}%%{A}  " % name
 
 
 def render():
@@ -103,7 +103,9 @@ def show():
 
 
 show()
-p = subprocess.Popen(["i3-msg", "-t", "subscribe", "-m", '["window","workspace"]'],
+# A layout change sends no window or workspace event: keys show up as a
+# binding event, and the icon click sends a tick, so both redraw at once.
+p = subprocess.Popen(["i3-msg", "-t", "subscribe", "-m", '["window","workspace","binding","tick"]'],
                      stdout=subprocess.PIPE, text=True)
 last = None
 for line in p.stdout:
