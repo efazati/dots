@@ -27,8 +27,10 @@ print() {
   mute=$(pactl get-sink-mute @DEFAULT_SINK@ | awk '{print $2}')
   name=$(name_of "$sink")
   case "$sink" in bluez_*) icon=$'' ;; *) icon=$'' ;; esac
+  # muted: a red crossed speaker on a red underline, so it reads at a glance
+  # rather than as one more grey label
   if [ "$mute" = "yes" ]; then
-    echo "%{F#8B93A1}%{T5}"$''"%{T-} $name muted%{F-}"
+    echo "%{u#EF6B73}%{+u}%{F#EF6B73}%{T5}"$'\uf026'"%{T-} ✕%{F-} %{F#5C6370}$name%{F-}%{-u}"
   else
     echo "%{F#6CB6FF}%{T5}$icon%{T-}%{F-} $name $vol"
   fi

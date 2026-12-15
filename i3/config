@@ -152,13 +152,10 @@ bindsym $mod+$mark+space exec --no-startup-id ~/.config/rofi/handy
 # when it is open and starts it when not.
 bindsym $mod+F1 exec --no-startup-id ~/bin/app firefox firefox
 bindsym $mod+Shift+F1 exec --no-startup-id ~/bin/app chromium chromium
-bindsym $mod+F2 exec --no-startup-id ~/bin/app jetbrains-pycharm-ce pycharm-community
-bindsym $mod+Shift+F2 exec --no-startup-id ~/bin/app dbeaver dbeaver
-bindsym $mod+F3 exec --no-startup-id ~/bin/app cursor cursor
-bindsym $mod+Shift+F3 exec --no-startup-id ~/bin/app code code
+bindsym $mod+F2 exec --no-startup-id ~/bin/app code code
+bindsym $mod+F3 exec --no-startup-id ~/bin/app synergy ~/bin/synergy-start.sh
 bindsym $mod+F4 exec --no-startup-id ~/bin/app zoom zoom-client
 bindsym $mod+F5 exec --no-startup-id ~/bin/app telegramdesktop telegram-desktop
-bindsym $mod+F6 exec --no-startup-id chromium --profile-directory=Default --app-id=dlgohinmglaoopaiplliaecdpmnepmga
 bindsym $mod+s exec --no-startup-id ~/bin/app slack slack
 # bindsym $mod+F3 [class="code-oss"] focus
 # bindsym $mod+b exec --no-startup-id  xfce4-screenshooter -c -r
