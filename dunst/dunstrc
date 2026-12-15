@@ -6,25 +6,25 @@
     monitor = 0
     follow = mouse
     # width x height(max) - right + top: just under the top bar
-    geometry = "380x6-14+52"
+    geometry = "340x6-14+52"
     indicate_hidden = yes
     shrink = no
     transparency = 0
     separator_height = 1
     separator_color = "#2E333D"
-    padding = 12
-    horizontal_padding = 14
-    text_icon_padding = 12
+    padding = 8
+    horizontal_padding = 10
+    text_icon_padding = 10
     frame_width = 1
-    corner_radius = 10
+    corner_radius = 8
     sort = yes
     idle_threshold = 120
 
     font = Noto Sans 9
-    line_height = 2
+    line_height = 0
     markup = full
     # app name small and grey, then the title in bold, then the body
-    format = "<span size='small' foreground='#8B93A1'>%a</span>\n<b>%s</b>\n%b"
+    format = "<b>%s</b>  <span size='small' foreground='#8B93A1'>%a</span>\n%b"
     alignment = left
     vertical_alignment = center
     show_age_threshold = 60
@@ -36,13 +36,15 @@
     show_indicators = no
 
     icon_position = left
-    min_icon_size = 32
-    max_icon_size = 40
+    min_icon_size = 24
+    max_icon_size = 28
     icon_path = /usr/share/icons/Yaru/48x48/status/:/usr/share/icons/Yaru/48x48/devices/:/usr/share/icons/Yaru/48x48/apps/:/usr/share/icons/Adwaita/48x48/status/:/usr/share/icons/Adwaita/48x48/devices/
 
     sticky_history = yes
     history_length = 30
     browser = /usr/bin/firefox -new-tab
+    # the context menu (ctrl+shift+.) lists a notification's actions and links
+    dmenu = /usr/bin/rofi -dmenu -p dunst
     always_run_script = true
     title = Dunst
     class = Dunst

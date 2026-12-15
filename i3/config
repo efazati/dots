@@ -394,6 +394,12 @@ bindsym $mod+u exec --no-startup-id ~/bin/vlc-overlay click
 bindsym $mod+Shift+u exec --no-startup-id ~/bin/vlc-overlay mode
 bindsym $mod+Shift+f exec --no-startup-id ~/bin/vlc-overlay fill
 bindsym $mod+n exec --no-startup-id ~/bin/vlc-overlay play
+# jump to where the newest notification came from (its default action:
+# Chromium opens the tab, Telegram the chat)
+bindsym $mod+Shift+n exec --no-startup-id dunstctl action 0
+# bring the last closed notification back; dunst's own ctrl+grave could
+# not be grabbed here (another program holds it)
+bindsym $mod+grave exec --no-startup-id dunstctl history-pop
 bindsym $mod+j exec --no-startup-id ~/bin/vlc-overlay seek -10
 bindsym $mod+k exec --no-startup-id ~/bin/vlc-overlay seek 10
 bindsym $mod+minus exec --no-startup-id ~/bin/vlc-overlay opacity -10
