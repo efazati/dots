@@ -154,7 +154,7 @@ window { background-color: transparent; }
 .title { font: 600 12pt "Noto Sans"; margin: 0 0 6px 0; }
 .key { font: 600 9.5pt "Noto Sans Mono", "DejaVu Sans Mono", monospace; color: #E6E9EF;
        background-color: rgba(58,65,80,0.95); border-radius: 5px; padding: 1px 7px; }
-.label { font: 10.5pt "Noto Sans"; color: #C9CED8; }
+.label { font: 10.5pt "Noto Sans"; color: #E6E9EF; }
 .head { font: 600 17pt "Noto Sans"; color: #E6E9EF; }
 .hint { font: 9pt "Noto Sans"; color: #8B93A1; }
 """
@@ -175,7 +175,7 @@ def build():
     win.set_app_paintable(True)
 
     def draw_bg(w, cr):
-        cr.set_source_rgba(0.07, 0.08, 0.10, 0.80)
+        cr.set_source_rgba(0.07, 0.08, 0.10, 0.94)
         cr.set_operator(1)  # SOURCE
         cr.paint()
         cr.set_operator(2)  # OVER
@@ -228,7 +228,7 @@ def build():
             ll = Gtk.Label(xalign=0); ll.get_style_context().add_class("label")
             ll.set_line_wrap(True); ll.set_max_width_chars(26)
             ll.set_markup(GLib.markup_escape_text(label) + (
-                '\n<span size="smaller" foreground="#8B93A1">%s</span>' % GLib.markup_escape_text(desc) if desc else ""))
+                '\n<span size="smaller" foreground="#A3ABB9">%s</span>' % GLib.markup_escape_text(desc) if desc else ""))
             grid.attach(kl, 0, i, 1, 1); grid.attach(ll, 1, i, 1, 1)
         box.pack_start(grid, False, False, 0)
         i = heights.index(min(heights))
