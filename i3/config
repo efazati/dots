@@ -432,6 +432,8 @@ bindsym $mod+Shift+n exec --no-startup-id dunstctl action 0
 # bring the last closed notification back; dunst's own ctrl+grave could
 # not be grabbed here (another program holds it)
 bindsym $mod+grave exec --no-startup-id dunstctl history-pop
+# every important shortcut on one see-through screen; again, or any key, hides it
+bindsym $mod+slash exec --no-startup-id ~/bin/keys-overlay
 # clipboard history in rofi; picking an entry puts it back on the clipboard
 bindsym $mod+c exec --no-startup-id rofi -modi "clipboard:/home/efazati/.local/bin/greenclip print" -show clipboard -run-command '{cmd}'
 bindsym $mod+j exec --no-startup-id ~/bin/vlc-overlay seek -10
