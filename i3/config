@@ -376,9 +376,9 @@ exec --no-startup-id "samwise"
 # draws the focus glow. (Was a bright yellow line,
 # which with one window on a workspace ran round the whole screen.)
 #                       border  background text    indicator child_border
-client.focused          #6CB6FF #6CB6FF    #0F1115 #6CB6FF   #6CB6FF
-client.focused_inactive #3A4150 #232731    #E6E9EF #232731   #232731
-client.unfocused        #2A2F3A #14161B    #8B93A1 #14161B   #14161B
+client.focused          #14161B #14161B    #E6E9EF #6CB6FF   #14161B
+client.focused_inactive #14161B #14161B    #B5BCC8 #14161B   #14161B
+client.unfocused        #14161B #14161B    #8B93A1 #14161B   #14161B
 client.urgent           #EF6B73 #EF6B73    #14161B #EF6B73   #EF6B73
 client.background       #14161B
 # no border when a window is alone on its workspace: nothing to tell apart
