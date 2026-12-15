@@ -113,7 +113,9 @@ focus_on_window_activation focus
 #force_xinerama yes
 # font for window titles. ISO 10646 = Unicode
 #font -misc-fixed-medium-r-normal--13-120-75-75-C-70-iso10646-1
-font xft:Tahoma 10
+# Titles and tabs. Pango, so Persian titles are shaped, with Noto Naskh
+# Arabic picked up for them as a fallback.
+font pango:Noto Sans Medium 9
 #font pango:Terminus 14px
 # Use Mouse+$mod to drag floating windows to their wanted position
 floating_modifier $mod
@@ -370,13 +372,16 @@ exec --no-startup-id "samwise"
 # blue edge, the rest blend into the background. (Was a bright yellow line,
 # which with one window on a workspace ran round the whole screen.)
 #                       border  background text    indicator child_border
-client.focused          #6CB6FF #2A2F3A    #E6E9EF #6CB6FF   #6CB6FF
-client.focused_inactive #2E333D #1C1F26    #8B93A1 #2E333D   #2E333D
-client.unfocused        #1C1F26 #1C1F26    #8B93A1 #1C1F26   #1C1F26
+client.focused          #3A4150 #2A2F3A    #E6E9EF #6CB6FF   #6CB6FF
+client.focused_inactive #2A2F3A #20242C    #B5BCC8 #2A2F3A   #2E333D
+client.unfocused        #1C1F26 #171A20    #6E7684 #1C1F26   #1C1F26
 client.urgent           #EF6B73 #EF6B73    #14161B #EF6B73   #EF6B73
 client.background       #14161B
 # no border when a window is alone on its workspace: nothing to tell apart
 hide_edge_borders smart
+# tabs: title in the middle, the app icon beside it, a little air round it
+title_align center
+for_window [all] title_window_icon padding 4px
 # gaps between windows and from the screen edge. Needs i3 4.22+: Ubuntu 22.04
 # ships 4.20, so 4.24 is built from source into ~/.local/bin (i3 restarts
 # itself by name, and ~/.local/bin comes first on its PATH).
@@ -384,6 +389,8 @@ gaps inner 5
 gaps outer 0
 gaps top -3
 gaps bottom -3
+gaps left 4
+gaps right 4
 
 # start apps
 exec --no-startup-id "firefox"
