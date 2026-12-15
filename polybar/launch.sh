@@ -1,6 +1,8 @@
 #!/bin/bash
 
 # Terminate already running bar instances
+# 3.7 built from source in ~/.local/bin; Ubuntu 22.04 only ships 3.5.7
+PB=$(command -v ~/.local/bin/polybar || command -v polybar)
 killall -q polybar
 
 # Function to filter out unwanted network interfaces and check for assigned IP
@@ -36,18 +38,20 @@ echo "Network 2: $net2"
 
 
 if type "xrandr"; then
+  # The tray lives on top-primary, which needs a primary output to exist.
+  ~/.config/i3/set-primary.sh
   for m in $(xrandr --query | grep " connected" | cut -d" " -f1); do
     line=$(xrandr --query | grep "${m}")
     if echo $line | grep -q "primary"; then
       echo "Primary found in line: $line"
-      MONITOR=$m NETWORK_1=$net1 NETWORK_2=$net2 polybar --config=~/.config/polybar/config.ini --reload top-primary --quiet &
+      MONITOR=$m NETWORK_1=$net1 NETWORK_2=$net2 $PB --config=~/.config/polybar/config.ini --reload top-primary --quiet &
     else
-      MONITOR=$m NETWORK_1=$net1 NETWORK_2=$net2 polybar --config=~/.config/polybar/config.ini --reload top --quiet &
+      MONITOR=$m NETWORK_1=$net1 NETWORK_2=$net2 $PB --config=~/.config/polybar/config.ini --reload top --quiet &
     fi
 
-    MONITOR=$m NETWORK_1=$net1 NETWORK_2=$net2 polybar --config=~/.config/polybar/config.ini --reload bot --quiet &
+    MONITOR=$m NETWORK_1=$net1 NETWORK_2=$net2 $PB --config=~/.config/polybar/config.ini --reload bot --quiet &
   done
 else
-  polybar --config=~/.config/polybar/config.ini --reload top bot --quiet &
-  polybar --config=~/.config/polybar/config.ini --reload top top --quiet &
+  $PB --config=~/.config/polybar/config.ini --reload top bot --quiet &
+  $PB --config=~/.config/polybar/config.ini --reload top top --quiet &
 fi
