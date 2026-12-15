@@ -5,7 +5,7 @@
 #     bright and carries the live speeds, the others are dimmed
 #   - "physical" = has /sys/class/net/<if>/device, which leaves out docker,
 #     bridges, calico, tailscale and VPNs without a list to maintain
-#   - Tailscale is one small badge
+#   - Tailscale is shown by vpn.sh, with the other VPNs
 #   - click: show IP addresses (polybar has no hover, so details sit behind a
 #     click instead of always taking room)
 # Speeds use a monospace font and fixed width so the bar does not jitter.
@@ -59,6 +59,6 @@ while true; do
   ip -4 -o addr show tailscale0 2>/dev/null | grep -q inet && ts="  %{F$ON}%{T5}"$''"%{T-}%{F-}%{F$DIM} TS%{F-}"
   # the default network first, its speeds right after it, then the others
   first=${out%%   *}; rest=""; [ "$first" != "$out" ] && rest="   ${out#*   }"
-  echo "$first  $speeds$rest$ts"
+  echo "$first  $speeds$rest"
   sleep 2
 done

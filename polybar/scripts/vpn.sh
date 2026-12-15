@@ -11,11 +11,14 @@ WG_DIR=/etc/wireguard
 ASKPASS="$HOME/.config/polybar/scripts/askpass.sh"
 
 wg_up()  { ip -o link show type wireguard 2>/dev/null | awk -F': ' '{print $2}'; }
+# Tailscale counts as a VPN here: it used to sit in the network module as
+# a lone "TS" that nobody could place.
+ts_up()  { ip -4 -o addr show tailscale0 2>/dev/null | grep -q inet && echo Tailscale; }
 nm_up()  { nmcli -t -f NAME,TYPE,STATE connection show --active 2>/dev/null | awk -F: '$2=="vpn"{print $1}'; }
 
 status() {
   local up
-  up=$( { wg_up; nm_up; } | paste -sd, )
+  up=$( { wg_up; nm_up; ts_up; } | paste -sd, )
   if [ -n "$up" ]; then
     echo "%{F#A3D977}%{T5}"$''"%{T-} $up%{F-}"
   else
@@ -37,6 +40,10 @@ menu() {
       [[ "$active" == *" $n "* ]] && m="●" || m=" "
       printf '%s  %s\tnm\t%s\n' "$m" "$n" "$n"
     done
+    if command -v tailscale >/dev/null; then
+      [ -n "$(ts_up)" ] && m="●" || m=" "
+      printf '%s  %s\tts\tTailscale\n' "$m" "Tailscale"
+    fi
   )
   # wg-quick configs are root-only; when the folder cannot be listed, ask once
   if ! ls "$WG_DIR"/*.conf >/dev/null 2>&1; then
@@ -53,6 +60,10 @@ menu() {
     else
       notify-send -u critical VPN "$name $op failed: $(tail -1 /tmp/vpn-$USER.log)"
     fi
+  elif [ "$kind" = ts ]; then
+    if [ -n "$(ts_up)" ]; then op=down; else op=up; fi
+    tailscale $op >/tmp/vpn-$USER.log 2>&1 || SUDO_ASKPASS="$ASKPASS" sudo -A tailscale $op >/tmp/vpn-$USER.log 2>&1 \
+      && notify-send -t 2000 VPN "Tailscale $op" || notify-send -u critical VPN "Tailscale $op failed: $(tail -1 /tmp/vpn-$USER.log)"
   else
     if [[ "$active" == *" $name "* ]]; then nmcli connection down "$name"; else nmcli connection up "$name"; fi \
       >/tmp/vpn-$USER.log 2>&1 || notify-send -u critical VPN "$(tail -1 /tmp/vpn-$USER.log)"
