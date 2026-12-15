@@ -10,5 +10,11 @@ configuration {
     display-window: "Windows";
     display-run: "Run";
     display-ssh: "SSH";
+    /* Tab moves between tabs (Apps/Windows, handy's Actions/Web/SSH/Dev);
+       it used to complete the row, which nothing here needed */
+    kb-row-tab: "";
+    kb-row-up: "Up,Control+p";
+    kb-mode-next: "Tab,Shift+Right,Control+Tab";
+    kb-mode-previous: "ISO_Left_Tab,Shift+Left,Control+ISO_Left_Tab";
 }
 @theme "~/.config/rofi/theme.rasi"

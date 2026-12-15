@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """handy: one rofi menu for the things reached for all day on this laptop.
 
-    rofi -show handy -modi handy:~/.config/rofi/handy.py      (Super+Ctrl+space)
+    Super+Ctrl+space; Tab and Shift+Tab move between the tabs
+
+Four tabs, each its own rofi mode: the script is linked as handy-actions,
+handy-web, handy-ssh and handy-dev, and reads which tab it is from the name
+it was started under (rofi passes the picked row as the only argument, so
+there is no room for a mode argument). Actions come first: they are what
+this menu is for; sites and ssh are kept but out of the way.
 
 What goes in it came from how this machine is actually used (December 2026):
 it is mostly a client. The browsers carry the day (Deputy, EasyEnv, mail,
@@ -320,11 +326,27 @@ def user_entries():
         yield entry(f"user:{t}:{n}", t, n, hint, act, math.log1p(it.get("rank", 0)) / 2)
 
 
-SOURCES = [web, ssh_hosts, system, user_entries, kube, projects, configs, docker]
+def user_kinds(kinds):
+    def src():
+        for e in user_entries():
+            if e["kind"] in kinds:
+                yield e
+    return src
+
+
+TABS = {
+    "actions": ("Actions", [system, user_kinds({"command", "clipboard", "type", "path"})]),
+    "web": ("Web", [web, user_kinds({"url"})]),
+    "ssh": ("SSH", [ssh_hosts, user_kinds({"ssh"})]),
+    "dev": ("Dev", [kube, projects, configs, docker]),
+}
+TAB = os.path.basename(sys.argv[0]).removeprefix("handy-").removesuffix(".py")
+if TAB not in TABS:
+    TAB = "actions"
 
 
 def entries():
-    for src in SOURCES:
+    for src in TABS[TAB][1]:
         try:
             yield from src()
         except Exception:
@@ -376,7 +398,7 @@ def main():
                 e["act"]()
                 break
         return
-    print("\0prompt\x1fhandy")
+    print("\0prompt\x1f" + TABS[TAB][0])
     print("\0markup-rows\x1ftrue")
     print("\0no-custom\x1ftrue")
     usage, now = load_usage(), time.time()
