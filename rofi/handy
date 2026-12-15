@@ -3,4 +3,4 @@
 # the end of a command, and the -modi list is comma-separated: written
 # straight into the i3 binding it was cut in half and the key did nothing.
 d="$HOME/.config/rofi"
-exec rofi -show actions -modi "actions:$d/handy-actions,web:$d/handy-web,ssh:$d/handy-ssh,dev:$d/handy-dev" -display-actions Actions -display-web Web -display-ssh SSH -display-dev Dev
+exec rofi -show actions -modi "actions:$d/handy-actions,keys:$d/handy-keys,web:$d/handy-web,ssh:$d/handy-ssh,dev:$d/handy-dev" -display-actions Actions -display-keys Keys -display-web Web -display-ssh SSH -display-dev Dev

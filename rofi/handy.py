@@ -55,6 +55,7 @@ KINDS = {
     "project": ("project", "folder-documents"),
     "config": ("config", "preferences-system"),
     "docker": ("docker", "package-x-generic"),
+    "key": ("i3 key", ""),
     "command": ("command", "utilities-terminal"),
     "url": ("web", "web-browser"),
     "clipboard": ("copy", "edit-copy"),
@@ -331,7 +332,7 @@ def docker():
 
 # the old list's placeholders, entries now covered better above (configs,
 # htop, gmail, google, weather), and wg0 up/down which vpn.sh replaced
-SKIP = {"debug", "sample_ssh", "wg_up", "wg_down", "htop", "vim", "i3_config", "zsh_config",
+SKIP = {"debug", "snip", "sample_ssh", "wg_up", "wg_down", "htop", "vim", "i3_config", "zsh_config",
         "fish_config", "google", "gmail"}
 
 
@@ -369,6 +370,111 @@ def user_entries():
         yield entry(f"user:{t}:{n}", t, n, hint, act, w)
 
 
+# ---------------------------------------------------------------- keys
+# The i3 bindings, read from the live config so the list never drifts from
+# it: the ones used now and then are the ones forgotten. Each row shows the
+# key; picking it runs the same command through i3-msg, so the list is a
+# way to do the thing as well as to learn the key. Workspace switching,
+# focus/move and the media keys are left out: nobody forgets those.
+I3_CONFIG = os.path.join(HOME, ".config", "i3", "config")
+KEY_NAMES = [  # (pattern in the command, name, glyph)
+    (r"tgmedia.*scratchpad show", "Telegram media (scratchpad)", "folder"),
+    (r"tgmedia.*move scratchpad", "Send window to Telegram media scratchpad", "folder"),
+    (r"fpip.*scratchpad show", "Picture in picture (scratchpad)", "cube"),
+    (r"scratchpad_urxvt", "Drop-down terminal", "terminal"),
+    (r"thunar-scratch", "Files (scratchpad)", "folder"),
+    (r"music.*scratchpad show", "Music (scratchpad)", "speaker"),
+    (r"pulseaudio.*scratchpad show", "Mixer (scratchpad)", "speaker"),
+    (r"rofi/handy", "handy", "magic"),
+    (r"rofi -show drun", "App launcher", "magic"),
+    (r"rofi -show window", "Window switcher", "bars"),
+    (r"^kill$", "Close window", "power"),
+    (r"firefox --new-tab", "New Google tab", "globe"),
+    (r"exec --no-startup-id firefox$", "Firefox", "globe"),
+    (r"google-chrome", "Chrome", "globe"),
+    (r"Telegram", "Telegram", "bell"),
+    (r"Cursor.*focus", "Focus Cursor", "code"),
+    (r"exec --no-startup-id code$", "VS Code", "code"),
+    (r"obsidian", "Obsidian", "copy"),
+    (r"flameshot", "Screenshot area", "camera"),
+    (r"slack", "Slack", "bell"),
+    (r"spotify", "Spotify", "speaker"),
+    (r"pavucontrol", "Volume mixer", "speaker"),
+    (r"screen/external", "Screens: external monitors", "bars"),
+    (r"screen/default", "Screens: laptop only", "bars"),
+    (r"gromit-mpx --active", "Draw on screen: start", "magic"),
+    (r"gromit-mpx --toggle", "Draw on screen: on/off", "magic"),
+    (r"gromit-mpx --clear", "Draw on screen: clear", "magic"),
+    (r"gromit-mpx --visibility", "Draw on screen: show/hide", "magic"),
+    (r"gromit-mpx --undo", "Draw on screen: undo", "magic"),
+    (r"gromit-mpx --redo", "Draw on screen: redo", "magic"),
+    (r"i3lock", "Lock screen", "lock"),
+    (r"^fullscreen", "Fullscreen", "cube"),
+    (r"back_and_forth", "Previous workspace", "reboot"),
+    (r"move workspace to output", "Move workspace to the other screen", "bars"),
+    (r"layout tabbed", "Layout: tabbed", "bars"),
+    (r"layout default", "Layout: split", "bars"),
+    (r"floating toggle", "Floating on/off", "cube"),
+    (r"sticky toggle", "Sticky on/off (on every workspace)", "cube"),
+    (r"focus parent", "Focus parent container", "cubes"),
+    (r"workspace next", "Next workspace", "reboot"),
+    (r"workspace prev", "Previous workspace in order", "reboot"),
+    (r"^restart$", "Restart i3", "refresh"),
+    (r"^exit$", "Log out of i3", "power"),
+    (r"Master 5%\+", "Volume up", "speaker"),
+    (r"Master 5%-", "Volume down", "speaker"),
+    (r"vlc-overlay toggle", "VLC: take clicks / let them through", "cube"),
+    (r"vlc-overlay away", "VLC: let clicks through", "cube"),
+    (r"vlc-overlay click", "VLC: click-through on/off", "cube"),
+    (r"vlc-overlay mode", "VLC: overlay on/off", "cube"),
+    (r"vlc-overlay fill", "VLC: fill the screen", "cube"),
+    (r"vlc-overlay play", "VLC: play/pause", "speaker"),
+    (r"vlc-overlay seek -", "VLC: back 10 s", "speaker"),
+    (r"vlc-overlay seek", "VLC: forward 10 s", "speaker"),
+    (r"vlc-overlay opacity -", "VLC: more see-through", "cube"),
+    (r"vlc-overlay opacity", "VLC: less see-through", "cube"),
+    (r"vlc-overlay hide", "VLC: hide/show", "cube"),
+    (r"vlc-overlay key b", "VLC: next audio track", "speaker"),
+    (r"vlc-overlay key v", "VLC: next subtitle", "speaker"),
+    (r"dunstctl action", "Open where the last notification came from", "bell"),
+    (r"dunstctl history-pop", "Last notification again", "bell"),
+    (r"exec --no-startup-id urxvt$", "Terminal", "terminal"),
+]
+KEY_SKIP = re.compile(r"^workspace (number|\$w)|move container to workspace|^focus (left|right|up|down)$|"
+                      r"^move (left|right|up|down)$|^mode |^split |^resize ")
+
+
+def keys():
+    try:
+        lines = open(I3_CONFIG).read().splitlines()
+    except OSError:
+        return
+    seen = set()
+    for line in lines:
+        m = re.match(r"^\s*bindsym\s+(?:--\S+\s+)*(\S+)\s+(.*)$", line)
+        if not m:
+            continue
+        key, cmd = m.group(1), re.sub(r"\s+#.*$", "", m.group(2)).strip()
+        if key.startswith("XF86") or KEY_SKIP.search(cmd):
+            continue
+        shown = (key.replace("$mod", "Super").replace("$mark", "Ctrl").replace("$alt", "Alt")
+                 .replace("+", " + ").replace("grave", "`").replace("Prior", "PgUp").replace("Next", "PgDn")
+                 .replace("BackSpace", "Backspace").replace("Return", "Enter"))
+        name, g = None, "terminal"
+        for pat, n, gl in KEY_NAMES:
+            if re.search(pat, cmd):
+                name, g = n, gl
+                break
+        if name is None:
+            name = re.sub(r"^exec (--no-startup-id )?", "", cmd).strip('"')[:50]
+        if (name, shown) in seen:
+            continue
+        seen.add((name, shown))
+        e = entry("key:" + key, "key", name, shown, lambda c=cmd: run(["i3-msg", c]), 1)
+        e["icon"] = glyph(g)
+        yield e
+
+
 def user_kinds(kinds):
     def src():
         for e in user_entries():
@@ -379,6 +485,7 @@ def user_kinds(kinds):
 
 TABS = {
     "actions": ("Actions", [system, user_kinds({"command", "clipboard", "type", "path"})]),
+    "keys": ("Keys", [keys]),
     "web": ("Web", [web, user_kinds({"url"})]),
     "ssh": ("SSH", [ssh_hosts, user_kinds({"ssh"})]),
     "dev": ("Dev", [kube, projects, configs, docker]),
