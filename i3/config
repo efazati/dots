@@ -380,8 +380,8 @@ hide_edge_borders smart
 # gaps between windows and from the screen edge. Needs i3 4.22+: Ubuntu 22.04
 # ships 4.20, so 4.24 is built from source into ~/.local/bin (i3 restarts
 # itself by name, and ~/.local/bin comes first on its PATH).
-gaps inner 8
-gaps outer 2
+gaps inner 4
+gaps outer 1
 
 # start apps
 exec --no-startup-id "firefox"
