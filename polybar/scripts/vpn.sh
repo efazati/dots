@@ -18,7 +18,7 @@ nm_up()  { nmcli -t -f NAME,TYPE,STATE connection show --active 2>/dev/null | aw
 
 status() {
   local up
-  up=$( { wg_up; nm_up; ts_up; } | paste -sd, )
+  up=$( { wg_up; nm_up; ts_up; } | paste -sd"|" | sed "s/|/ · /g")
   if [ -n "$up" ]; then
     echo "%{F#A3D977}%{T5}"$''"%{T-} $up%{F-}"
   else
