@@ -406,7 +406,8 @@ exec --no-startup-id "firefox"
 exec --no-startup-id "slack"
 exec --no-startup-id "Telegram"
 exec --no-startup-id "spotify"
-exec --no-startup-id "code"
+# VS Code no longer opens at login (his ask, 15 Dec): $mod+Shift+F3
+# exec --no-startup-id "code"
 exec --no-startup-id "chromium"
 # Synergy 3 (Electron app at /opt/Synergy/synergy; the old `synergy --minimized`
 # was a Synergy-1 flag that v3 ignores). Launches the GUI/tray on login.
