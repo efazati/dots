@@ -440,7 +440,7 @@ KEY_NAMES = [  # (pattern in the command, name, glyph)
     (r"dunstctl history-pop", "Last notification again", "bell"),
     (r"exec --no-startup-id urxvt$", "Terminal", "terminal"),
 ]
-KEY_SKIP = re.compile(r"^workspace (number|\$w)|move container to workspace|^focus (left|right|up|down)$|"
+KEY_SKIP = re.compile(r"^workspace (number|\$w)|move container to workspace|^move workspace \$w|^focus (left|right|up|down)$|"
                       r"^move (left|right|up|down)$|^mode |^split |^resize ")
 
 
@@ -459,7 +459,8 @@ def keys():
             continue
         shown = (key.replace("$mod", "Super").replace("$mark", "Ctrl").replace("$alt", "Alt")
                  .replace("+", " + ").replace("grave", "`").replace("Prior", "PgUp").replace("Next", "PgDn")
-                 .replace("BackSpace", "Backspace").replace("Return", "Enter"))
+                 .replace("BackSpace", "Backspace").replace("Return", "Enter")
+                 .replace("equal", "=").replace("minus", "-").replace("comma", ",").replace("period", "."))
         name, g = None, "terminal"
         for pat, n, gl in KEY_NAMES:
             if re.search(pat, cmd):
