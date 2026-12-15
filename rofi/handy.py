@@ -1,46 +1,54 @@
 #!/usr/bin/env python3
-"""handy: one rofi menu for the things reached for all day.
+"""handy: one rofi menu for the things reached for all day on this laptop.
 
     rofi -show handy -modi handy:~/.config/rofi/handy.py      (Super+Ctrl+space)
 
-Most of the list builds itself, so it never goes stale the way a hand-kept
-list did (the old one was 20 entries, half of them samples):
-  ssh        every Host in ~/.ssh/config, opens in a terminal
-  project    every git repo in ~/projects, opens in VS Code
-  kube       kubectl contexts; picking one switches to it (current marked)
-  docker     running containers; opens a shell inside
-  config     the dotfiles worth editing (i3, polybar, dunst, rofi, zsh, ...)
-  system     lock, suspend, screenshot, Do Not Disturb, speaker, VPN, reload
-  web        a few fixed links
-plus the user's own entries from ~/handy.json (types command, url,
-clipboard, type, path, ssh), kept as they were.
+What goes in it came from how this machine is actually used (December 2026):
+it is mostly a client. The browsers carry the day (Deputy, EasyEnv, mail,
+calendar, GitHub), ssh goes to a handful of machines, and the code lives on
+other hosts: of 32 repos in ~/projects only one had a commit in six months.
+So the list is, in this order of weight:
 
-Ordering is frecency: how often and how recently each entry was picked,
-kept in ~/.cache/handy/usage.json (the old script wrote ranks back into
-handy.json on every pick).
+  web      the sites in use, each opened in the browser it is used in
+  ssh      machines from zsh history (how often each was reached) and
+           ~/.ssh/config, named where the address alone says nothing
+  system   lock, suspend, shut down, reboot (shutdown is typed ~140 times
+           in history), screenshot, Do Not Disturb, speaker, VPN
+  kube     kubectl contexts (kctx is used often); picking one switches
+  project  only repos with a commit in the last 60 days, in VS Code
+  config   the dotfiles: i3, polybar, dunst, rofi, zsh, ssh
+  docker   running containers, a shell inside
+plus the entries in ~/handy.json, kept as they were.
+
+Order: each entry starts with a weight from that usage (site visits in the
+last 30 days, ssh count in history), and every pick here adds to it,
+fading over weeks (~/.cache/handy/usage.json). Typing filters as usual; the
+kind is part of each row, so "ssh", "web" or "kube" narrows to that kind.
 
 Rofi script protocol: called with no argument it prints the rows; called
 again with the picked row, ROFI_INFO carries that row's id. Anything it
 starts must let go of stdout, or rofi waits for it.
 """
-import json, os, subprocess, sys, time, glob, html
+import collections, glob, html, json, math, os, re, shutil, sqlite3, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
 USER_FILE = os.path.join(HOME, "handy.json")
-USAGE = os.path.join(HOME, ".cache", "handy", "usage.json")
+CACHE = os.path.join(HOME, ".cache", "handy")
+USAGE = os.path.join(CACHE, "usage.json")
+SITES = os.path.join(CACHE, "sites.json")
 TERM = ["urxvt", "-e"]
-DIM = "#8B93A1"
 SCRIPTS = os.path.join(HOME, ".config", "polybar", "scripts")
+DIM, FAINT = "#8B93A1", "#5F6774"
 
-# label, icon, kind
+# kind -> (label shown on the row, icon)
 KINDS = {
-    "ssh": ("ssh", "utilities-terminal"),
-    "project": ("project", "folder-documents"),
-    "kube": ("kube", "network-workgroup"),
-    "docker": ("docker", "package-x-generic"),
-    "config": ("config", "preferences-system"),
-    "system": ("system", "emblem-system"),
     "web": ("web", "web-browser"),
+    "ssh": ("ssh", "utilities-terminal"),
+    "system": ("system", "emblem-system"),
+    "kube": ("kube", "network-workgroup"),
+    "project": ("project", "folder-documents"),
+    "config": ("config", "preferences-system"),
+    "docker": ("docker", "package-x-generic"),
     "command": ("command", "utilities-terminal"),
     "url": ("web", "web-browser"),
     "clipboard": ("copy", "edit-copy"),
@@ -65,82 +73,222 @@ def notify(msg):
     run(["notify-send", "-a", "handy", "-t", "2500", msg])
 
 
-# ---------------------------------------------------------------- entries
-# each entry: id, kind, name, hint, action (a callable taking no arguments)
+def entry(eid, kind, name, hint, action, weight=0.0):
+    return {"id": eid, "kind": kind, "name": name, "hint": hint, "act": action, "w": weight}
+
+
+# ---------------------------------------------------------------- web
+
+CHROMIUM = "chromium"
+FIREFOX = "firefox"
+# name, url, browser. Browser is the one the site is used in today: Deputy
+# and the business dashboards in Chromium, mail, calendar and the old work
+# accounts in Firefox.
+WEB = [
+    ("Deputy", "https://deputy.efazati.org:7720/", CHROMIUM),
+    ("Deputy on isc", "https://isc.efazati.org:7720/", CHROMIUM),
+    ("EasyEnv dashboard", "https://dashboard.easyenv.io/", CHROMIUM),
+    ("anydeploy dashboard", "https://dashboard.anydeploy.io/", CHROMIUM),
+    ("Gmail", "https://mail.google.com/", FIREFOX),
+    ("Calendar", "https://calendar.google.com/", FIREFOX),
+    ("Google Chat", "https://chat.google.com/", CHROMIUM),
+    ("GitHub", "https://github.com/", CHROMIUM),
+    ("GitHub pull requests", "https://github.com/pulls", CHROMIUM),
+    ("Jira (Donedeploy)", "https://donedeploy.atlassian.net/jira/your-work", CHROMIUM),
+    ("Cloudflare", "https://dash.cloudflare.com/", CHROMIUM),
+    ("Stripe", "https://dashboard.stripe.com/", CHROMIUM),
+    ("Metabase", "https://metabase.donedeploy.com/", CHROMIUM),
+    ("Booking.com extranet", "https://app.business.booking.com/", CHROMIUM),
+    ("Apollo", "https://app.apollo.io/", CHROMIUM),
+    ("LinkedIn", "https://www.linkedin.com/", CHROMIUM),
+    ("UniFi", "https://unifi.ui.com/", CHROMIUM),
+    ("Home Assistant", "http://192.168.55.39:8123/", FIREFOX),
+    ("Claude", "https://claude.ai/", FIREFOX),
+    ("ChatGPT", "https://chatgpt.com/", FIREFOX),
+    ("1Password", "https://my.1password.com/", FIREFOX),
+    ("Terraform Cloud", "https://app.terraform.io/", FIREFOX),
+    ("Amazon.ie", "https://www.amazon.ie/", CHROMIUM),
+    ("easyenv.io", "https://easyenv.io/", CHROMIUM),
+    ("techhome.ie", "https://techhome.ie/", CHROMIUM),
+    ("fairprice.ie", "https://fairprice.ie/", CHROMIUM),
+    ("rowaclub.io", "https://rowaclub.io/", CHROMIUM),
+]
+
+BROWSER_DBS = [
+    (os.path.join(HOME, "snap/chromium/common/chromium/Default/History"),
+     "select url, visit_count, last_visit_time from urls",
+     lambda t: t / 1e6 - 11644473600),
+] + [
+    (p, "select url, visit_count, last_visit_date from moz_places", lambda t: (t or 0) / 1e6)
+    for p in glob.glob(os.path.join(HOME, "snap/firefox/common/.mozilla/firefox/*/places.sqlite"))
+]
+
+
+def site_visits():
+    """Visits per host over the last 30 days, both browsers, cached for a day:
+    reading the history databases takes longer than rofi should wait."""
+    try:
+        if time.time() - os.path.getmtime(SITES) < 86400:
+            return json.load(open(SITES))
+    except (OSError, ValueError):
+        pass
+    counts, now = collections.Counter(), time.time()
+    os.makedirs(CACHE, exist_ok=True)  # before the copy, which goes in here
+    tmp = os.path.join(CACHE, "history.db")
+    for db, q, conv in BROWSER_DBS:
+        try:
+            shutil.copy(db, tmp)  # the browser keeps the original locked
+            for url, n, t in sqlite3.connect(tmp).execute(q):
+                if url and n and t and now - conv(t) < 30 * 86400:
+                    counts[url.split("/")[2] if "://" in url else url] += n
+        except Exception:
+            continue
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    json.dump(counts, open(SITES, "w"))
+    return counts
+
+
+def web():
+    visits = site_visits()
+    for name, url, browser in WEB:
+        host = url.split("/")[2]
+        yield entry("web:" + url, "web", name, host.split(":")[0].removeprefix("www."),
+                    lambda u=url, b=browser: run([b, u]), math.log1p(visits.get(host, 0)))
+
+
+# ---------------------------------------------------------------- ssh
+
+# addresses that say nothing by themselves
+SSH_NAMES = {
+    "deputy@192.168.55.211": "blade (Deputy)",
+    "efazati@192.168.55.166": "isc",
+    "efazati@192.168.55.123": "arch",
+    "done@10.23.0.246": "EasyEnv Nexus",
+    "10.23.0.246": "EasyEnv Nexus",
+}
+
+
+def ssh_history():
+    """ssh targets from zsh history, each use weighted by age (halving every
+    90 days): the history goes back years, and hosts of finished contracts
+    were outranking the machines in use this month."""
+    counts = collections.Counter()
+    now = time.time()
+    try:
+        raw = open(os.path.join(HOME, ".zsh_history"), "rb").read().decode("utf-8", "replace")
+    except OSError:
+        return counts
+    for line in raw.splitlines():
+        m = re.match(r"^: (\d+):\d+;", line)
+        age = now - int(m.group(1)) if m else 365 * 86400
+        line = re.sub(r"^: \d+:\d+;", "", line).rstrip("\\").strip()
+        if not line.startswith("ssh "):
+            continue
+        args = line.split()[1:]
+        skip = False
+        for a in args:
+            if skip:
+                skip = False
+                continue
+            if a in ("-i", "-p", "-l", "-o", "-L", "-R", "-D", "-J", "-F"):
+                skip = True
+                continue
+            if a.startswith("-"):
+                continue
+            if re.match(r"^[\w.-]+@[\w.-]+$|^[\w-]+(\.[\w-]+)*$", a) and a not in ("localhost",):
+                counts[a] += 0.5 ** (age / (90 * 86400))
+            break
+    return counts
+
 
 def ssh_hosts():
-    hosts = []
+    hist = ssh_history()
+    seen = set()
+    config_hosts = []
     try:
         for line in open(os.path.join(HOME, ".ssh", "config")):
             parts = line.split()
             if len(parts) >= 2 and parts[0].lower() == "host":
-                hosts += [h for h in parts[1:] if not any(c in h for c in "*?!")]
+                config_hosts += [h for h in parts[1:] if not any(c in h for c in "*?!")]
     except OSError:
         pass
-    for h in hosts:
-        yield ("ssh:" + h, "ssh", h, "", lambda h=h: run(TERM + ["ssh", h]))
+    for target, n in hist.most_common():
+        if n < 0.5 or "127.0.0.1" in target:
+            continue
+        seen.add(target)
+        yield entry("ssh:" + target, "ssh", SSH_NAMES.get(target, target),
+                    target if target in SSH_NAMES else "", lambda t=target: run(TERM + ["ssh", t]),
+                    math.log1p(n) * 2)
+    for h in config_hosts:
+        if h not in seen:
+            yield entry("ssh:" + h, "ssh", h, "", lambda t=h: run(TERM + ["ssh", t]),
+                        math.log1p(hist.get(h, 0)))
 
 
-def projects():
-    for g in sorted(glob.glob(os.path.join(HOME, "projects", "*", ".git"))):
-        p = os.path.dirname(g)
-        yield ("project:" + p, "project", os.path.basename(p), "~/projects",
-               lambda p=p: run(["code", p]))
+# ---------------------------------------------------------------- the rest
+
+def system():
+    s = [
+        ("lock", "Lock screen", "", lambda: run("setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png", shell=True), 3),
+        ("suspend", "Suspend", "", lambda: run(["systemctl", "suspend"]), 2),
+        ("shutdown", "Shut down", "", lambda: run(["systemctl", "poweroff"]), 3),
+        ("reboot", "Reboot", "", lambda: run(["systemctl", "reboot"]), 1),
+        ("shot", "Screenshot area", "flameshot", lambda: run(["flameshot", "gui", "-d", "400"]), 2),
+        ("dnd", "Do Not Disturb on/off", "notifications", lambda: run(["dunstctl", "set-paused", "toggle"]), 1),
+        ("history", "Last notification again", "", lambda: run(["dunstctl", "history-pop"]), 1),
+        ("speaker", "Speaker…", "pick output", lambda: run([SCRIPTS + "/audio.sh", "--menu"]), 2),
+        ("vpn", "VPN…", "WireGuard, NetworkManager", lambda: run([SCRIPTS + "/vpn.sh", "--menu"]), 1),
+        ("i3", "Reload i3", "", lambda: run(["i3-msg", "reload"]), 0.5),
+        ("polybar", "Restart polybar", "", lambda: run(["polybar-msg", "cmd", "restart"]), 0.5),
+        ("htop", "htop", "", lambda: run(TERM + ["htop"]), 1),
+    ]
+    for key, name, hint, act, w in s:
+        yield entry("sys:" + key, "system", name, hint, act, w)
 
 
 def kube():
     cur = out(["kubectl", "config", "current-context"]).strip()
     for c in out(["kubectl", "config", "get-contexts", "-o", "name"]).split():
-        hint = "current" if c == cur else ""
         def act(c=c):
             subprocess.run(["kubectl", "config", "use-context", c], capture_output=True)
             notify(f"kubectl → {c}")
-        yield ("kube:" + c, "kube", c, hint, act)
+        # gke_project_zone_cluster names are long; the cluster part is the name
+        short = c.split("_")[-1] if c.startswith("gke_") else c
+        yield entry("kube:" + c, "kube", short, "current" if c == cur else "", act, 0.5)
+
+
+def projects():
+    cutoff = time.time() - 60 * 86400
+    for g in glob.glob(os.path.join(HOME, "projects", "*", ".git")):
+        p = os.path.dirname(g)
+        t = out(["git", "-C", p, "log", "-1", "--format=%ct"]).strip()
+        if t.isdigit() and int(t) > cutoff:
+            yield entry("project:" + p, "project", os.path.basename(p), "VS Code",
+                        lambda p=p: run(["code", p]), 1)
+
+
+def configs():
+    for name, path in [
+        ("i3 config", "~/.config/i3/config"), ("polybar config", "~/.config/polybar/config.ini"),
+        ("dunst config", "~/.config/dunst/dunstrc"), ("rofi theme", "~/.config/rofi/theme.rasi"),
+        ("handy entries", "~/handy.json"), ("zshrc", "~/.zshrc"), ("ssh config", "~/.ssh/config"),
+        ("dotfiles", "~/projects/dots"),
+    ]:
+        yield entry("config:" + path, "config", name, path, lambda f=os.path.expanduser(path): run(["code", f]), 0.3)
 
 
 def docker():
     for line in out(["docker", "ps", "--format", "{{.Names}}\t{{.Image}}"]).splitlines():
         name, _, image = line.partition("\t")
-        yield ("docker:" + name, "docker", name, image,
-               lambda n=name: run(TERM + ["docker", "exec", "-it", n, "sh", "-c", "bash || sh"]))
+        yield entry("docker:" + name, "docker", name, image.split("/")[-1],
+                    lambda n=name: run(TERM + ["docker", "exec", "-it", n, "sh", "-c", "bash || sh"]), 0)
 
 
-def configs():
-    files = [
-        ("i3", "~/.config/i3/config"), ("polybar", "~/.config/polybar/config.ini"),
-        ("dunst", "~/.config/dunst/dunstrc"), ("rofi theme", "~/.config/rofi/theme.rasi"),
-        ("handy", "~/.config/rofi/handy.py"), ("handy entries", "~/handy.json"),
-        ("zsh", "~/.zshrc"), ("ssh", "~/.ssh/config"), ("picom", "~/.config/picom/picom.conf"),
-        ("dotfiles repo", "~/projects/dots"),
-    ]
-    for name, path in files:
-        full = os.path.expanduser(path)
-        yield ("config:" + path, "config", name, path, lambda f=full: run(["code", f]))
-
-
-def system():
-    yield ("sys:lock", "system", "Lock screen", "", lambda: run(
-        "setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png", shell=True))
-    yield ("sys:suspend", "system", "Suspend", "", lambda: run(["systemctl", "suspend"]))
-    yield ("sys:shot", "system", "Screenshot area", "flameshot", lambda: run(["flameshot", "gui", "-d", "400"]))
-    yield ("sys:dnd", "system", "Do Not Disturb on/off", "notifications",
-           lambda: run(["dunstctl", "set-paused", "toggle"]))
-    yield ("sys:speaker", "system", "Speaker…", "pick output", lambda: run([SCRIPTS + "/audio.sh", "--menu"]))
-    yield ("sys:vpn", "system", "VPN…", "WireGuard and NetworkManager", lambda: run([SCRIPTS + "/vpn.sh", "--menu"]))
-    yield ("sys:history", "system", "Last notification", "dunst history", lambda: run(["dunstctl", "history-pop"]))
-    yield ("sys:i3", "system", "Reload i3", "", lambda: run(["i3-msg", "reload"]))
-    yield ("sys:polybar", "system", "Restart polybar", "", lambda: run(["polybar-msg", "cmd", "restart"]))
-    yield ("sys:htop", "system", "htop", "", lambda: run(TERM + ["htop"]))
-
-
-def web():
-    for name, url in [("GitHub pull requests", "https://github.com/pulls"),
-                      ("Deputy", "https://deputy.efazati.org:7720/")]:
-        yield ("web:" + url, "web", name, url, lambda u=url: run(["xdg-open", u]))
-
-
-# the old list's placeholders, and wg0 up/down which vpn.sh replaced
-SKIP = {("debug", "debug"), ("ssh", "sample_ssh"), ("command", "wg_up"), ("command", "wg_down")}
+# the old list's placeholders, entries now covered better above (configs,
+# htop, gmail, google, weather), and wg0 up/down which vpn.sh replaced
+SKIP = {"debug", "sample_ssh", "wg_up", "wg_down", "htop", "vim", "i3_config", "zsh_config",
+        "fish_config", "google", "gmail"}
 
 
 def user_entries():
@@ -150,7 +298,7 @@ def user_entries():
         return
     for it in data:
         t, n = it.get("type", ""), it.get("name", "")
-        if (t, n) in SKIP or t not in KINDS:
+        if n in SKIP or t not in KINDS:
             continue
         if t == "command":
             act = lambda c=it["txt"]: run(c, shell=True)
@@ -167,10 +315,12 @@ def user_entries():
         elif t == "ssh":
             act = lambda h=f'{it["user"]}@{it["host"]}': run(TERM + ["ssh", h])
         hint = it.get("host") or it.get("path") or ""
-        yield (f"user:{t}:{n}", t, n, hint, act)
+        if hint.startswith("http"):
+            hint = hint.split("/")[2]
+        yield entry(f"user:{t}:{n}", t, n, hint, act, math.log1p(it.get("rank", 0)) / 2)
 
 
-SOURCES = [user_entries, system, ssh_hosts, projects, kube, docker, configs, web]
+SOURCES = [web, ssh_hosts, system, user_entries, kube, projects, configs, docker]
 
 
 def entries():
@@ -181,7 +331,7 @@ def entries():
             continue
 
 
-# ---------------------------------------------------------------- frecency
+# ---------------------------------------------------------------- order
 
 def load_usage():
     try:
@@ -190,45 +340,40 @@ def load_usage():
         return {}
 
 
-def score(u, now):
+def picked(u, now):
+    """Picks made here, each worth 2, halving in weight every two weeks."""
     if not u:
         return 0.0
-    if u[1] is None:  # carried over from a rank in handy.json, counted as a month old
-        u = [u[0], now - 30 * 86400]
     count, last = u
-    age_days = (now - last) / 86400
-    return count / (1 + age_days / 7)  # a week-old pick weighs half
+    return 2 * count * 0.5 ** ((now - last) / (14 * 86400))
 
 
 def bump(eid):
     usage = load_usage()
     count, _ = usage.get(eid, [0, 0])
     usage[eid] = [count + 1, time.time()]
-    os.makedirs(os.path.dirname(USAGE), exist_ok=True)
+    os.makedirs(CACHE, exist_ok=True)
     json.dump(usage, open(USAGE, "w"))
 
 
 # ---------------------------------------------------------------- rofi
 
 def row(e):
-    eid, kind, name, hint, _ = e
-    label, icon = KINDS.get(kind, (kind, "application-x-executable"))
-    text = f"{html.escape(name)}"
-    if hint.startswith("http"):
-        hint = hint.split("/")[2]  # the host is enough to recognise a link
-    if hint:
-        text += f"  <span size='small' foreground='{DIM}'>{html.escape(hint)}</span>"
-    text += f"  <span size='small' foreground='#5F6774'>{label}</span>"
-    return f"{text}\0icon\x1f{icon}\x1finfo\x1f{eid}"
+    label, icon = KINDS.get(e["kind"], (e["kind"], "application-x-executable"))
+    text = html.escape(e["name"])
+    if e["hint"]:
+        text += f"  <span size='small' foreground='{DIM}'>{html.escape(e['hint'])}</span>"
+    text += f"  <span size='small' foreground='{FAINT}'>{label}</span>"
+    return f"{text}\0icon\x1f{icon}\x1finfo\x1f{e['id']}"
 
 
 def main():
     if len(sys.argv) > 1 and os.environ.get("ROFI_RETV", "0") != "0":
         eid = os.environ.get("ROFI_INFO", "")
         for e in entries():
-            if e[0] == eid:
+            if e["id"] == eid:
                 bump(eid)
-                e[4]()
+                e["act"]()
                 break
         return
     print("\0prompt\x1fhandy")
@@ -236,19 +381,10 @@ def main():
     print("\0no-custom\x1ftrue")
     usage, now = load_usage(), time.time()
     es = list(entries())
-    # the old script kept ranks inside handy.json; they still count until
-    # the entry has been picked here
-    try:
-        for it in json.load(open(USER_FILE)):
-            eid = "user:%s:%s" % (it.get("type"), it.get("name"))
-            if it.get("rank") and eid not in usage:
-                usage[eid] = [it["rank"], None]
-    except (OSError, ValueError):
-        pass
-    order = {k: i for i, k in enumerate(["user", "sys", "ssh", "project", "kube", "docker", "config", "web"])}
-    es.sort(key=lambda e: (-score(usage.get(e[0]), now), order.get(e[0].split(":")[0], 9), e[2].lower()))
+    es.sort(key=lambda e: (-(e["w"] + picked(usage.get(e["id"]), now)), e["name"].lower()))
     for e in es:
         print(row(e))
 
 
-main()
+if __name__ == "__main__":
+    main()
