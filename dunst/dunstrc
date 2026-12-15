@@ -73,3 +73,57 @@
     background = "#2A1C20"
     foreground = "#F4E6E8"
     frame_color = "#EF6B73"
+
+# Site icons for browser notifications. Chromium (a snap) hands dunst the
+# site icon as a file in its own private /tmp, which dunst cannot open, so
+# web notifications came with no picture. The first line of their body is
+# the site, so each site is matched there and given its favicon, taken from
+# Chromium's own favicon cache into ~/.local/share/dunst-icons.
+
+[site_mail_google_com]
+    body = "*mail.google.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/mail.google.com.png
+
+[site_calendar_google_com]
+    body = "*calendar.google.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/calendar.google.com.png
+
+[site_chat_google_com]
+    body = "*chat.google.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/chat.google.com.png
+
+[site_meet_google_com]
+    body = "*meet.google.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/meet.google.com.png
+
+[site_docs_google_com]
+    body = "*docs.google.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/docs.google.com.png
+
+[site_github_com]
+    body = "*github.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/github.com.png
+
+[site_dashboard_easyenv_io]
+    body = "*dashboard.easyenv.io*"
+    new_icon = /home/efazati/.local/share/dunst-icons/dashboard.easyenv.io.png
+
+[site_donedeploy_atlassian_net]
+    body = "*donedeploy.atlassian.net*"
+    new_icon = /home/efazati/.local/share/dunst-icons/donedeploy.atlassian.net.png
+
+[site_www_linkedin_com]
+    body = "*www.linkedin.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/www.linkedin.com.png
+
+[site_dashboard_anydeploy_io]
+    body = "*dashboard.anydeploy.io*"
+    new_icon = /home/efazati/.local/share/dunst-icons/dashboard.anydeploy.io.png
+
+[site_dash_cloudflare_com]
+    body = "*dash.cloudflare.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/dash.cloudflare.com.png
+
+[site_dashboard_stripe_com]
+    body = "*dashboard.stripe.com*"
+    new_icon = /home/efazati/.local/share/dunst-icons/dashboard.stripe.com.png
