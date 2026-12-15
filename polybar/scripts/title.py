@@ -61,7 +61,9 @@ def leaf_name(n):
     return n.get("name") or ""
 
 
-LAYOUT = {"tabbed": "tabs", "stacked": "stack", "splith": "split \u2194", "splitv": "split \u2195"}
+# FontAwesome 4 (polybar font slot T5): a window with a title bar for tabs,
+# a bulleted list for stacked, columns side by side, rows one above another
+LAYOUT = {"tabbed": "\uf2d0", "stacked": "\uf03a", "splith": "\uf0db", "splitv": "\uf0c9"}
 
 
 def layout_tag(parent):
@@ -70,7 +72,7 @@ def layout_tag(parent):
     name = LAYOUT.get((parent or {}).get("layout"), "")
     if not name:
         return ""
-    return "%%{A1:i3-msg -q layout toggle all:}%%{F#5C6370}[%s]%%{F-}%%{A} " % name
+    return "%%{A1:i3-msg -q layout toggle all:}%%{F#8B93A1}%%{T5}%s%%{T-}%%{F-}%%{A}  " % name
 
 
 def render():
