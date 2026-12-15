@@ -376,6 +376,11 @@ client.urgent           #EF6B73 #EF6B73    #14161B #EF6B73   #EF6B73
 client.background       #14161B
 # no border when a window is alone on its workspace: nothing to tell apart
 hide_edge_borders smart
+# gaps between windows and from the screen edge. Needs i3 4.22+: Ubuntu 22.04
+# ships 4.20, so 4.24 is built from source into ~/.local/bin (i3 restarts
+# itself by name, and ~/.local/bin comes first on its PATH).
+gaps inner 8
+gaps outer 2
 
 # start apps
 exec --no-startup-id "firefox"
