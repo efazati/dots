@@ -20,7 +20,7 @@
     sort = yes
     idle_threshold = 120
 
-    font = Noto Sans 10
+    font = Noto Sans 9
     line_height = 2
     markup = full
     # app name small and grey, then the title in bold, then the body
