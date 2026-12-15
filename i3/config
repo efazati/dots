@@ -115,7 +115,7 @@ focus_on_window_activation focus
 #font -misc-fixed-medium-r-normal--13-120-75-75-C-70-iso10646-1
 # Titles and tabs. Pango, so Persian titles are shaped, with Noto Naskh
 # Arabic picked up for them as a fallback.
-font pango:Noto Sans Medium 9
+font pango:Noto Sans SemiBold 10
 #font pango:Terminus 14px
 # Use Mouse+$mod to drag floating windows to their wanted position
 floating_modifier $mod
@@ -368,13 +368,15 @@ exec --no-startup-id "samwise"
 #bindsym $mod+o [con_mark="alpha"] scratchpad show
 
 # <clientclass> <border> <backg> <text> <indicator>
-# Window borders in the polybar palette: the focused window gets a soft
-# blue edge, the rest blend into the background. (Was a bright yellow line,
+# Tabs in the polybar palette: the focused tab solid blue, the last focused
+# one in another container lighter grey, the rest dark with a thin line
+# between them (the border colour). Borders round windows are off; picom
+# draws the focus glow. (Was a bright yellow line,
 # which with one window on a workspace ran round the whole screen.)
 #                       border  background text    indicator child_border
-client.focused          #3A4150 #2A2F3A    #E6E9EF #6CB6FF   #6CB6FF
-client.focused_inactive #2A2F3A #20242C    #B5BCC8 #2A2F3A   #2E333D
-client.unfocused        #1C1F26 #171A20    #6E7684 #1C1F26   #1C1F26
+client.focused          #6CB6FF #6CB6FF    #0F1115 #6CB6FF   #6CB6FF
+client.focused_inactive #3A4150 #232731    #E6E9EF #232731   #232731
+client.unfocused        #2A2F3A #14161B    #8B93A1 #14161B   #14161B
 client.urgent           #EF6B73 #EF6B73    #14161B #EF6B73   #EF6B73
 client.background       #14161B
 # no border when a window is alone on its workspace: nothing to tell apart
@@ -382,6 +384,10 @@ hide_edge_borders smart
 # tabs: title in the middle, the app icon beside it, a little air round it
 title_align center
 for_window [all] title_window_icon padding 4px
+# A left-to-right mark first: a Persian title otherwise sets the direction,
+# and i3 then places it wrong (cut off when centred, spilling into the next
+# tab when left aligned).
+for_window [all] title_format "‎%title"
 # gaps between windows and from the screen edge. Needs i3 4.22+: Ubuntu 22.04
 # ships 4.20, so 4.24 is built from source into ~/.local/bin (i3 restarts
 # itself by name, and ~/.local/bin comes first on its PATH).
