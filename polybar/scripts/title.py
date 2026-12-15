@@ -61,6 +61,18 @@ def leaf_name(n):
     return n.get("name") or ""
 
 
+LAYOUT = {"tabbed": "tabs", "stacked": "stack", "splith": "split \u2194", "splitv": "split \u2195"}
+
+
+def layout_tag(parent):
+    """The layout of the container the focused window sits in. A click moves
+    to the next one (tabbed, stacked, split), the same as $mod+w/e do."""
+    name = LAYOUT.get((parent or {}).get("layout"), "")
+    if not name:
+        return ""
+    return "%%{A1:i3-msg -q layout toggle all:}%%{F#5C6370}[%s]%%{F-}%%{A} " % name
+
+
 def render():
     """The tabs of the focused container when it is tabbed or stacked, else
     the focused title. i3 draws its own tab bar only as a thin coloured
@@ -80,8 +92,8 @@ def render():
             name = clean(leaf_name(t), each)
             style = ACTIVE if t["id"] == focus_id else OTHER
             out.append("%%{A1:i3-msg -q [con_id=%d] focus:}%s %s %%{-u}%%{F-}%%{A}" % (t["id"], style, name))
-        return SEP.join(out)
-    return clean(node.get("name"), MAX)
+        return layout_tag(parent) + SEP.join(out)
+    return layout_tag(parent) + clean(node.get("name"), MAX)
 
 
 def show():
