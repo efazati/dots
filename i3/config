@@ -308,7 +308,7 @@ for_window [instance="Download" class="Firefox"] floating enable
 # for_window [class="Xfce4-notifyd"] border none
 for_window [class="Xfce4-notifyd"] floating enable
 for_window [class="Lazarus"] floating enable
-for_window [class=".*"] border pixel 1
+for_window [class=".*"] border pixel 2
 
 for_window [title="Picture-in-Picture" class="firefox.*"] mark "fpip", move scratchpad, floating enable
 for_window [title="Picture-in-Picture" class="firefox.*"] sticky enable
@@ -365,10 +365,17 @@ exec --no-startup-id "samwise"
 #bindsym $mod+o [con_mark="alpha"] scratchpad show
 
 # <clientclass> <border> <backg> <text> <indicator>
-client.focused          $lightblue $lightyellow $black $lightblue
-client.focused_inactive $darkgrey $white $black $darkgrey
-client.unfocused        $lightblue $grey $black $lightblue
-client.urgent $lightred $red $white $lightred
+# Window borders in the polybar palette: the focused window gets a soft
+# blue edge, the rest blend into the background. (Was a bright yellow line,
+# which with one window on a workspace ran round the whole screen.)
+#                       border  background text    indicator child_border
+client.focused          #6CB6FF #2A2F3A    #E6E9EF #6CB6FF   #6CB6FF
+client.focused_inactive #2E333D #1C1F26    #8B93A1 #2E333D   #2E333D
+client.unfocused        #1C1F26 #1C1F26    #8B93A1 #1C1F26   #1C1F26
+client.urgent           #EF6B73 #EF6B73    #14161B #EF6B73   #EF6B73
+client.background       #14161B
+# no border when a window is alone on its workspace: nothing to tell apart
+hide_edge_borders smart
 
 # start apps
 exec --no-startup-id "firefox"
