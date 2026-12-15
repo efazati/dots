@@ -1,0 +1,7 @@
+# espanso: type a trigger, it is replaced as you type (":eir" -> the Eircode).
+# Runs from ~/.local/opt/Espanso.AppImage as a user service (no root here).
+# Personal values (address, phone) live in match/private.yml, which is not
+# committed: this repo goes to GitHub.
+toggle_key: OFF
+search_shortcut: ALT+SPACE
+show_notifications: false
