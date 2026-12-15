@@ -79,8 +79,41 @@ def notify(msg):
     run(["notify-send", "-a", "handy", "-t", "2500", msg])
 
 
+# ---------------------------------------------------------------- icons
+# Each row's icon is a FontAwesome glyph in the polybar palette, drawn once
+# into ~/.cache/handy/icons by ImageMagick: themed app icons came in mixed
+# styles and many names were missing from Yaru. Sites use their own favicon
+# where Chromium has one (the same files dunst shows).
+FA_FONT = "/usr/share/fonts/opentype/font-awesome/FontAwesome.otf"
+ICONS = os.path.join(CACHE, "icons")
+FAVICONS = os.path.join(HOME, ".local", "share", "dunst-icons")
+BLUE, RED, GREEN, ORANGE, PURPLE, CYAN, GOLD, GREY = (
+    "#6CB6FF", "#EF6B73", "#A3D977", "#F5A65B", "#C792EA", "#5FD7D7", "#F5C26B", "#8B93A1")
+G = {  # name -> (FontAwesome 4.7 codepoint, colour)
+    "keyboard": ("\uf11c", ORANGE), "lock": ("\uf023", BLUE), "power": ("\uf011", RED),
+    "reboot": ("\uf01e", ORANGE), "moon": ("\uf186", PURPLE), "camera": ("\uf030", CYAN),
+    "bell-off": ("\uf1f6", RED), "bell": ("\uf0f3", GOLD), "speaker": ("\uf028", BLUE),
+    "shield": ("\uf132", GREEN), "refresh": ("\uf021", GREY), "bars": ("\uf0c9", GREY),
+    "chart": ("\uf080", GREEN), "terminal": ("\uf120", GREY), "copy": ("\uf0c5", GOLD),
+    "folder": ("\uf07b", GOLD), "globe": ("\uf0ac", BLUE), "server": ("\uf233", GREEN),
+    "cubes": ("\uf1b3", BLUE), "code": ("\uf121", PURPLE), "cog": ("\uf013", GREY),
+    "cube": ("\uf1b2", CYAN), "magic": ("\uf0d0", PURPLE),
+}
+
+
+def glyph(name):
+    path = os.path.join(ICONS, name + ".png")
+    if not os.path.exists(path) and name in G:
+        os.makedirs(ICONS, exist_ok=True)
+        ch, colour = G[name]
+        subprocess.run(["convert", "-background", "none", "-fill", colour, "-font", FA_FONT,
+                        "-pointsize", "44", "-gravity", "center", "-extent", "56x56",
+                        "label:" + ch, path], capture_output=True)
+    return path
+
+
 def entry(eid, kind, name, hint, action, weight=0.0):
-    return {"id": eid, "kind": kind, "name": name, "hint": hint, "act": action, "w": weight}
+    return {"id": eid, "kind": kind, "name": name, "hint": hint, "act": action, "w": weight, "icon": None}
 
 
 # ---------------------------------------------------------------- web
@@ -235,6 +268,9 @@ def ssh_hosts():
 # ---------------------------------------------------------------- the rest
 
 def system():
+    icons = {"lock": "lock", "suspend": "moon", "shutdown": "power", "reboot": "reboot",
+             "shot": "camera", "dnd": "bell-off", "history": "bell", "speaker": "speaker",
+             "vpn": "shield", "i3": "refresh", "polybar": "bars", "htop": "chart"}
     s = [
         ("lock", "Lock screen", "", lambda: run("setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png", shell=True), 3),
         ("suspend", "Suspend", "", lambda: run(["systemctl", "suspend"]), 2),
@@ -250,7 +286,9 @@ def system():
         ("htop", "htop", "", lambda: run(TERM + ["htop"]), 1),
     ]
     for key, name, hint, act, w in s:
-        yield entry("sys:" + key, "system", name, hint, act, w)
+        e = entry("sys:" + key, "system", name, hint, act, w)
+        e["icon"] = glyph(icons[key])
+        yield e
 
 
 def kube():
@@ -385,8 +423,26 @@ def bump(eid):
 
 # ---------------------------------------------------------------- rofi
 
+KIND_GLYPH = {"web": "globe", "url": "globe", "ssh": "terminal", "kube": "cubes", "project": "code",
+              "config": "cog", "docker": "cube", "command": "terminal", "clipboard": "copy",
+              "type": "keyboard", "path": "folder"}
+NAME_GLYPH = {"fa": "keyboard", "snip": "magic", "blade (Deputy)": "server", "isc": "server"}
+
+
+def icon_for(e):
+    if e["icon"]:
+        return e["icon"]
+    if e["kind"] in ("web", "url"):
+        host = e["id"].split("/")[2] if "://" in e["id"] else ""
+        fav = os.path.join(FAVICONS, host + ".png")
+        if os.path.exists(fav):
+            return fav
+    return glyph(NAME_GLYPH.get(e["name"]) or KIND_GLYPH.get(e["kind"], "terminal"))
+
+
 def row(e):
-    label, icon = KINDS.get(e["kind"], (e["kind"], "application-x-executable"))
+    label, _ = KINDS.get(e["kind"], (e["kind"], ""))
+    icon = icon_for(e)
     text = html.escape(e["name"])
     if e["hint"]:
         text += f"  <span size='small' foreground='{DIM}'>{html.escape(e['hint'])}</span>"

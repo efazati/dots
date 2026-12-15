@@ -72,7 +72,7 @@ element {
     children:      [ element-icon, element-text ];
 }
 element-icon {
-    size:           22px;
+    size:           24px;
     vertical-align: 0.5;
 }
 element-text {
