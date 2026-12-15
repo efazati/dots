@@ -303,12 +303,13 @@ for_window [class="Skype"] floating enable border normal
 
 for_window [class="Samwise"] floating enable border normal
 
-for_window [class="Urxvt"] border pixel 1
+for_window [class="Urxvt"] border pixel 0
 for_window [instance="Download" class="Firefox"] floating enable
 # for_window [class="Xfce4-notifyd"] border none
 for_window [class="Xfce4-notifyd"] floating enable
 for_window [class="Lazarus"] floating enable
-for_window [class=".*"] border pixel 2
+# no i3 border: picom rounds the window and would cut a square border at the corners; picom draws a blue glow round the focused window instead
+for_window [class=".*"] border pixel 0
 
 for_window [title="Picture-in-Picture" class="firefox.*"] mark "fpip", move scratchpad, floating enable
 for_window [title="Picture-in-Picture" class="firefox.*"] sticky enable
