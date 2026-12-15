@@ -11,7 +11,7 @@ the compositing.
 import os, re, signal, sys
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk
+from gi.repository import Gtk, Gdk, GLib
 
 PIDFILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "keys-overlay.pid")
 I3 = os.path.expanduser("~/.config/i3/config")
@@ -65,18 +65,18 @@ SECTIONS = [
         ("Super + Shift + ← →", "Move window"),
         ("~^floating toggle", "Floating on/off"),
         ("~^fullscreen", "Fullscreen"),
-        ("~sticky toggle", "Sticky (every workspace)"),
+        ("~sticky toggle", "Sticky", "a floating window follows you to every workspace"),
         ("~layout tabbed", "Tabs"),
-        ("~layout default", "Split"),
-        ("~focus parent", "Select parent"),
-        ("~back_and_forth", "Last workspace"),
-        ("~move workspace to output", "Workspace → other screen"),
+        ("~layout default", "Split", "side by side again; pressed again, top/bottom"),
+        ("~focus parent", "Select parent", "then Super+Shift+arrows moves the whole group"),
+        ("~back_and_forth", "Last workspace", "jumps back to where you just were"),
+        ("~move workspace to output", "Workspace → other screen", "with a monitor plugged in"),
     ]),
     ("Open", "#A3D977", [
         ("~rofi -show drun", "Apps"),
-        ("~rofi/handy", "handy (actions, keys, web, ssh)"),
+        ("~rofi/handy", "handy", "actions, every i3 key, sites, ssh; Tab for the next tab"),
         ("~rofi -show window", "Windows"),
-        ("~greenclip", "Clipboard history"),
+        ("~greenclip", "Clipboard history", "pick one to copy it again"),
         ("~flameshot", "Screenshot area"),
         ("~firefox$", "Firefox"),
         ("~google-chrome", "Chrome"),
@@ -85,16 +85,16 @@ SECTIONS = [
         ("~slack", "Slack"),
     ]),
     ("Scratchpads", "#C792EA", [
-        ("~scratchpad_urxvt", "Drop-down terminal"),
-        ("~thunar-scratch", "Files"),
-        ("~music.*scratchpad show", "Music"),
-        ("~pulseaudio.*scratchpad show", "Mixer"),
-        ("~fpip.*scratchpad show", "Picture in picture"),
-        ("~tgmedia.*scratchpad show", "Telegram media"),
+        ("~scratchpad_urxvt", "Drop-down terminal", "same key hides it, it keeps running"),
+        ("~thunar-scratch", "Files", "opens Thunar if it is not running"),
+        ("~scratch music", "Music", "opens Spotify if it is not running"),
+        ("~scratch pulseaudio", "Mixer", "opens pavucontrol if it is not running"),
+        ("~scratch fpip", "Picture in picture", "only after Firefox has opened one"),
+        ("~scratch tgmedia", "Telegram media", "only after a photo/video is open in Telegram; Super+Shift+i parks it"),
     ]),
     ("VLC overlay", "#F0A35E", [
-        ("~vlc-overlay toggle", "Take / pass clicks"),
-        ("~vlc-overlay mode", "Overlay on/off"),
+        ("~vlc-overlay toggle", "Take / pass clicks", "passing: clicks go to the window under the video"),
+        ("~vlc-overlay mode", "Overlay on/off", "floating see-through video vs a normal window"),
         ("~vlc-overlay play", "Play / pause"),
         ("~vlc-overlay seek -", "Back 10 s"),
         ("~vlc-overlay seek 1", "Forward 10 s"),
@@ -109,12 +109,12 @@ SECTIONS = [
         ("Ctrl + Space", "Close one"),
         ("Ctrl + Shift + Space", "Close all"),
         ("~dunstctl history-pop", "Last one again"),
-        ("~dunstctl action", "Open where it came from"),
-        ("Ctrl + Shift + .", "Its actions"),
+        ("~dunstctl action", "Open where it came from", "e.g. the Gmail tab"),
+        ("Ctrl + Shift + .", "Its actions", "reply, mark read... in a menu"),
         ("click the bell", "Do not disturb"),
     ]),
     ("Draw on screen", "#56C8D8", [
-        ("~gromit-mpx --toggle", "Pen on/off"),
+        ("~gromit-mpx --toggle", "Pen on/off", "draw with the mouse; off to click again"),
         ("~gromit-mpx --clear", "Clear"),
         ("~gromit-mpx --visibility", "Show / hide"),
         ("~gromit-mpx --undo", "Undo"),
@@ -126,8 +126,14 @@ SECTIONS = [
         ("shield: click", "VPN / Tailscale menu"),
         ("network: click", "Show IPs"),
         ("clock: click", "Weekday on/off"),
-        ("layout icon", "Next layout"),
+        ("layout icon", "Next layout", "the icon left of the title, see Layouts"),
         ("tab name", "Go to that tab"),
+    ]),
+    ("Layouts (icon in the bar)", "#6CB6FF", [
+        ("@\uf2d0", "Tabs", "one window shown, names in the bar"),
+        ("@\uf03a", "Stacked", "like tabs, listed top to bottom"),
+        ("@\uf0db", "Split ↔", "side by side"),
+        ("@\uf0c9", "Split ↕", "one above the other"),
     ]),
     ("Typing (espanso)", "#A3D977", [
         (":eir  :addr", "Eircode, address"),
@@ -145,11 +151,11 @@ SECTIONS = [
 
 CSS = b"""
 window { background-color: transparent; }
-.title { font: 600 14pt "Noto Sans"; margin: 0 0 6px 0; }
-.key { font: 600 11pt "Noto Sans Mono", "DejaVu Sans Mono", monospace; color: #E6E9EF;
+.title { font: 600 12pt "Noto Sans"; margin: 0 0 6px 0; }
+.key { font: 600 9.5pt "Noto Sans Mono", "DejaVu Sans Mono", monospace; color: #E6E9EF;
        background-color: rgba(58,65,80,0.95); border-radius: 5px; padding: 1px 7px; }
-.label { font: 12pt "Noto Sans"; color: #C9CED8; }
-.head { font: 600 22pt "Noto Sans"; color: #E6E9EF; }
+.label { font: 10.5pt "Noto Sans"; color: #C9CED8; }
+.head { font: 600 17pt "Noto Sans"; color: #E6E9EF; }
 .hint { font: 9pt "Noto Sans"; color: #8B93A1; }
 """
 
@@ -158,6 +164,9 @@ def build():
     win = Gtk.Window()
     win.set_title("keys-overlay")
     win.set_decorated(False)
+    # a dialog, so i3 floats it and centres it on the screen in use; the
+    # window is rounded and given the focus glow by picom like any other
+    win.set_type_hint(Gdk.WindowTypeHint.DIALOG)
     win.set_keep_above(True)
     screen = win.get_screen()
     visual = screen.get_rgba_visual()
@@ -166,7 +175,7 @@ def build():
     win.set_app_paintable(True)
 
     def draw_bg(w, cr):
-        cr.set_source_rgba(0.06, 0.07, 0.09, 0.72)
+        cr.set_source_rgba(0.07, 0.08, 0.10, 0.80)
         cr.set_operator(1)  # SOURCE
         cr.paint()
         cr.set_operator(2)  # OVER
@@ -177,29 +186,30 @@ def build():
     prov.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(screen, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-    outer.set_margin_top(60); outer.set_margin_bottom(30)
-    outer.set_margin_start(60); outer.set_margin_end(60)
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+    outer.set_margin_top(32); outer.set_margin_bottom(32)
+    outer.set_margin_start(44); outer.set_margin_end(44)
     head = Gtk.Box(spacing=16)
     h = Gtk.Label(label="Shortcuts"); h.get_style_context().add_class("head")
     t = Gtk.Label(label="Super = Windows key  ·  any key or click closes"); t.get_style_context().add_class("hint")
     head.pack_start(h, False, False, 0); head.pack_start(t, False, False, 0)
     outer.pack_start(head, False, False, 0)
 
-    cols = Gtk.Box(spacing=48, homogeneous=True)
+    cols = Gtk.Box(spacing=36, homogeneous=True)
     outer.pack_start(cols, True, True, 0)
-    columns = [Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22) for _ in range(4)]
+    columns = [Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16) for _ in range(4)]
     for c in columns:
         cols.pack_start(c, True, True, 0)
     # fill columns by row count so they come out about even
     heights = [0] * 4
     for title, colour, rows in SECTIONS:
         items = []
-        for k, label in rows:
+        for row in rows:
+            k, label, desc = (row + ("",))[:3]
             if k.startswith("~"):
                 k = key(k[1:])
             if k:
-                items.append((k, label))
+                items.append((k, label, desc))
         if not items:
             continue
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -207,16 +217,23 @@ def build():
         tl.set_markup('<span foreground="%s">%s</span>' % (colour, title))
         tl.get_style_context().add_class("title")
         box.pack_start(tl, False, False, 0)
-        grid = Gtk.Grid(column_spacing=12, row_spacing=7)
-        for i, (k, label) in enumerate(items):
-            kl = Gtk.Label(label=k, xalign=0); kl.get_style_context().add_class("key")
-            kl.set_halign(Gtk.Align.START)
-            ll = Gtk.Label(label=label, xalign=0); ll.get_style_context().add_class("label")
+        grid = Gtk.Grid(column_spacing=12, row_spacing=5)
+        for i, (k, label, desc) in enumerate(items):
+            kl = Gtk.Label(xalign=0); kl.get_style_context().add_class("key")
+            if k.startswith("@"):
+                kl.set_markup('<span font="FontAwesome 12">%s</span>' % k[1:])
+            else:
+                kl.set_text(k)
+            kl.set_halign(Gtk.Align.START); kl.set_valign(Gtk.Align.START)
+            ll = Gtk.Label(xalign=0); ll.get_style_context().add_class("label")
+            ll.set_line_wrap(True); ll.set_max_width_chars(26)
+            ll.set_markup(GLib.markup_escape_text(label) + (
+                '\n<span size="smaller" foreground="#8B93A1">%s</span>' % GLib.markup_escape_text(desc) if desc else ""))
             grid.attach(kl, 0, i, 1, 1); grid.attach(ll, 1, i, 1, 1)
         box.pack_start(grid, False, False, 0)
         i = heights.index(min(heights))
         columns[i].pack_start(box, False, False, 0)
-        heights[i] += len(items) + 2
+        heights[i] += len(items) + sum(1 for it in items if it[2]) * 0.6 + 2
 
     win.add(outer)
 
@@ -231,7 +248,18 @@ def build():
     win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
     win.connect("destroy", close)
     signal.signal(signal.SIGTERM, lambda *_: close())
-    win.fullscreen()
+    disp = Gdk.Display.get_default()
+    ptr = disp.get_default_seat().get_pointer().get_position()
+    geo = disp.get_monitor_at_point(ptr[1], ptr[2]).get_geometry()
+    win.set_size_request(int(geo.width * 0.80), -1)
+    win.set_position(Gtk.WindowPosition.CENTER_ALWAYS)
+    # clicking anywhere else closes it, like a modal
+    # (only once it has had the focus: a window that never got it, or loses
+    # it while mapping, would otherwise close before it is seen)
+    had = []
+    # and armed a moment after: focus can flicker while the window maps
+    win.connect("focus-in-event", lambda *_: GLib.timeout_add(600, lambda: had.append(1)))
+    win.connect("focus-out-event", lambda *a: close() if had else None)
     win.show_all()
     win.present()
 

@@ -69,7 +69,7 @@ for_window [class="TelegramDesktop" title="^(?!Media viewer$)"] resize set width
 # Media viewer (opened image/video) floats instead of tiling.
 # $mod+i toggles it in/out of the scratchpad.
 for_window [class="TelegramDesktop" title="^Media viewer$"] floating enable, mark "tgmedia", resize set 80 ppt 85 ppt, move position center
-bindsym $mod+i [con_mark="tgmedia"] scratchpad show
+bindsym $mod+i exec --no-startup-id ~/bin/scratch tgmedia
 bindsym $mod+Shift+i [con_mark="tgmedia"] move scratchpad
 
 assign [class="signal"]        $w6
@@ -318,7 +318,7 @@ for_window [class=".*"] border pixel 0
 for_window [title="Picture-in-Picture" class="firefox.*"] mark "fpip", move scratchpad, floating enable
 for_window [title="Picture-in-Picture" class="firefox.*"] sticky enable
 for_window [class="firefox" urgent="latest"] focus
-bindsym $mod+o [con_mark="fpip"] scratchpad show
+bindsym $mod+o exec --no-startup-id ~/bin/scratch fpip
 
 
 #for_window [class="Telegram"] floating enable, resize set 420px 480px, move position 0px 560px
@@ -347,14 +347,14 @@ bindsym $mod+Shift+v exec --no-startup-id ~/bin/thunar-scratch.sh
 bindsym $mod+v exec --no-startup-id ~/bin/thunar-scratch.sh
 
 ## Spotify
-bindsym $mod+m [con_mark="music"] scratchpad show
+bindsym $mod+m exec --no-startup-id ~/bin/scratch music spotify
 for_window [class="Spotify"] mark "music", move scratchpad
 for_window [class="Spotify"] floating enable, resize set 900px 610px
 bindsym $mod+$mark+m exec --no-startup-id spotify
 bindsym $mod+Shift+m exec --no-startup-id urxvt
 
 ## PulseAudio Volume Control
-bindsym $mod+p [con_mark="pulseaudio"] scratchpad show
+bindsym $mod+p exec --no-startup-id ~/bin/scratch pulseaudio pavucontrol
 for_window [class="Pavucontrol"] mark "pulseaudio", move scratchpad
 for_window [class="Pavucontrol"] floating enable, resize set 900px 610px
 bindsym $mod+$mark+p exec --no-startup-id pavucontrol
@@ -434,6 +434,7 @@ bindsym $mod+Shift+n exec --no-startup-id dunstctl action 0
 bindsym $mod+grave exec --no-startup-id dunstctl history-pop
 # every important shortcut on one see-through screen; again, or any key, hides it
 bindsym $mod+slash exec --no-startup-id ~/bin/keys-overlay
+for_window [title="^keys-overlay$"] floating enable, move position center
 # clipboard history in rofi; picking an entry puts it back on the clipboard
 bindsym $mod+c exec --no-startup-id rofi -modi "clipboard:/home/efazati/.local/bin/greenclip print" -show clipboard -run-command '{cmd}'
 bindsym $mod+j exec --no-startup-id ~/bin/vlc-overlay seek -10

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# scratch <mark> [command...]
+# Show the scratchpad window with that mark. If there is none yet, start the
+# command (its for_window rule marks it and parks it in the scratchpad) and
+# show it once it appears. With no command there is nothing to start (the
+# Telegram media viewer, Firefox picture-in-picture), so it says so instead
+# of the key silently doing nothing, which is how these used to fail.
+mark=$1; shift
+has() { i3-msg -t get_marks | grep -q "\"$mark\""; }
+if has; then
+  exec i3-msg -q "[con_mark=\"$mark\"] scratchpad show"
+fi
+if [ $# -eq 0 ]; then
+  notify-send -a i3 -t 2500 "Nothing to show" "No $mark window is open"
+  exit 0
+fi
+setsid "$@" >/dev/null 2>&1 &
+for _ in $(seq 1 80); do
+  sleep 0.1
+  has && exec i3-msg -q "[con_mark=\"$mark\"] scratchpad show"
+done
+notify-send -a i3 "$1 did not open"
