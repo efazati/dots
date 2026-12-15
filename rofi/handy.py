@@ -297,6 +297,10 @@ SKIP = {"debug", "sample_ssh", "wg_up", "wg_down", "htop", "vim", "i3_config", "
         "fish_config", "google", "gmail"}
 
 
+# always at the top of Actions, whatever the counts say (the fa/us layout switch)
+PINNED = {"fa"}
+
+
 def user_entries():
     try:
         data = json.load(open(USER_FILE))
@@ -323,7 +327,8 @@ def user_entries():
         hint = it.get("host") or it.get("path") or ""
         if hint.startswith("http"):
             hint = hint.split("/")[2]
-        yield entry(f"user:{t}:{n}", t, n, hint, act, math.log1p(it.get("rank", 0)) / 2)
+        w = 1000 if n in PINNED else math.log1p(it.get("rank", 0)) / 2
+        yield entry(f"user:{t}:{n}", t, n, hint, act, w)
 
 
 def user_kinds(kinds):
