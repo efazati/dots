@@ -11,19 +11,22 @@ the compositing.
 import os, re, signal, sys
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GLib
+from gi.repository import Gtk, Gdk, GLib, Gio, GdkPixbuf
 
 PIDFILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "keys-overlay.pid")
 I3 = os.path.expanduser("~/.config/i3/config")
 
 # a second press closes the open one
-try:
-    os.kill(int(open(PIDFILE).read()), signal.SIGTERM)
-    os.unlink(PIDFILE)
-    sys.exit(0)
-except (OSError, ValueError):
+if os.environ.get("KEYS_SNAPSHOT"):
     pass
-open(PIDFILE, "w").write(str(os.getpid()))
+else:
+  try:
+      os.kill(int(open(PIDFILE).read()), signal.SIGTERM)
+      os.unlink(PIDFILE)
+      sys.exit(0)
+  except (OSError, ValueError):
+      pass
+  open(PIDFILE, "w").write(str(os.getpid()))
 
 
 def i3_keys():
@@ -72,17 +75,22 @@ SECTIONS = [
         ("~back_and_forth", "Last workspace", "jumps back to where you just were"),
         ("~move workspace to output", "Workspace → other screen", "with a monitor plugged in"),
     ]),
-    ("Open", "#A3D977", [
+    ("Open", "#A3D977", [  # F-keys go to the app if open, start it if not
         ("~rofi -show drun", "Apps"),
         ("~rofi/handy", "handy", "actions, every i3 key, sites, ssh; Tab for the next tab"),
         ("~rofi -show window", "Windows"),
         ("~greenclip", "Clipboard history", "pick one to copy it again"),
         ("~flameshot", "Screenshot area"),
-        ("~firefox$", "Firefox"),
-        ("~google-chrome", "Chrome"),
-        ("~Telegram", "Telegram"),
-        ("~obsidian", "Obsidian"),
-        ("~slack", "Slack"),
+        ("~bin/app firefox ", "Firefox", "", "firefox_firefox.desktop"),
+        ("~bin/app chromium ", "Chromium", "", "chromium_chromium.desktop"),
+        ("~bin/app jetbrains", "PyCharm", "", "pycharm-community_pycharm-community.desktop"),
+        ("~bin/app dbeaver ", "DBeaver", "", "dbeaver-ce.desktop"),
+        ("~bin/app cursor ", "Cursor", "", "~/.local/share/app-icons/cursor.png"),
+        ("~bin/app code ", "VS Code", "", "code.desktop"),
+        ("~bin/app zoom ", "Zoom", "", "zoom-client_zoom-client.desktop"),
+        ("~bin/app telegramdesktop ", "Telegram", "", "telegram-desktop_telegram-desktop.desktop"),
+        ("~app-id=dlgohinm", "Todoist", "", "chrome-dlgohinmglaoopaiplliaecdpmnepmga-Default.desktop"),
+        ("~bin/app slack ", "Slack", "", "slack_slack.desktop"),
     ]),
     ("Scratchpads", "#C792EA", [
         ("~scratchpad_urxvt", "Drop-down terminal", "same key hides it, it keeps running"),
@@ -160,9 +168,39 @@ window { background-color: transparent; }
 """
 
 
+def app_icon(app):
+    """The app's own logo: from its .desktop file (snaps give a file path,
+    the rest a theme name), or a picture file given directly."""
+    size = 18
+    path = None
+    if app.endswith(".png"):
+        path = os.path.expanduser(app)
+    else:
+        try:
+            info = Gio.DesktopAppInfo.new(app)
+        except TypeError:
+            info = None
+        icon = info.get_icon() if info else None
+        if isinstance(icon, Gio.FileIcon):
+            path = icon.get_file().get_path()
+        elif icon:
+            img = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.MENU)
+            img.set_pixel_size(size)
+            return img
+    if path and os.path.exists(path):
+        return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(path, size, size))
+    return Gtk.Image()
+
+
 def build():
-    win = Gtk.Window()
-    win.set_title("keys-overlay")
+    # KEYS_SNAPSHOT=out.png draws it off screen into a picture and exits:
+    # a way to look at it without taking the keyboard from whoever is typing
+    snap = os.environ.get("KEYS_SNAPSHOT")
+    win = Gtk.OffscreenWindow() if snap else Gtk.Window()
+    if snap:
+        win.add(Gtk.Label())  # placeholder, replaced below
+        win.remove(win.get_child())
+    win.set_title("keys-overlay") if not snap else None
     win.set_decorated(False)
     # a dialog, so i3 floats it and centres it on the screen in use; the
     # window is rounded and given the focus glow by picom like any other
@@ -205,11 +243,11 @@ def build():
     for title, colour, rows in SECTIONS:
         items = []
         for row in rows:
-            k, label, desc = (row + ("",))[:3]
+            k, label, desc, app = (row + ("", ""))[:4]
             if k.startswith("~"):
                 k = key(k[1:])
             if k:
-                items.append((k, label, desc))
+                items.append((k, label, desc, app))
         if not items:
             continue
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -218,7 +256,7 @@ def build():
         tl.get_style_context().add_class("title")
         box.pack_start(tl, False, False, 0)
         grid = Gtk.Grid(column_spacing=12, row_spacing=5)
-        for i, (k, label, desc) in enumerate(items):
+        for i, (k, label, desc, app) in enumerate(items):
             kl = Gtk.Label(xalign=0); kl.get_style_context().add_class("key")
             if k.startswith("@"):
                 kl.set_markup('<span font="FontAwesome 12">%s</span>' % k[1:])
@@ -229,7 +267,12 @@ def build():
             ll.set_line_wrap(True); ll.set_max_width_chars(26)
             ll.set_markup(GLib.markup_escape_text(label) + (
                 '\n<span size="smaller" foreground="#A3ABB9">%s</span>' % GLib.markup_escape_text(desc) if desc else ""))
-            grid.attach(kl, 0, i, 1, 1); grid.attach(ll, 1, i, 1, 1)
+            cell = ll
+            if app:
+                cell = Gtk.Box(spacing=8)
+                cell.pack_start(app_icon(app), False, False, 0)
+                cell.pack_start(ll, False, False, 0)
+            grid.attach(kl, 0, i, 1, 1); grid.attach(cell, 1, i, 1, 1)
         box.pack_start(grid, False, False, 0)
         i = heights.index(min(heights))
         columns[i].pack_start(box, False, False, 0)
@@ -248,6 +291,14 @@ def build():
     win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
     win.connect("destroy", close)
     signal.signal(signal.SIGTERM, lambda *_: close())
+    if snap:
+        win.set_size_request(1536, -1)
+        win.show_all()
+        def save():
+            win.get_pixbuf().savev(snap, "png", [], [])
+            Gtk.main_quit()
+        GLib.timeout_add(800, save)
+        return
     disp = Gdk.Display.get_default()
     ptr = disp.get_default_seat().get_pointer().get_position()
     geo = disp.get_monitor_at_point(ptr[1], ptr[2]).get_geometry()

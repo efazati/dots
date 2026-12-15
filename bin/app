@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# app <class regex> <command...>
+# Go to the app if it is open (its workspace comes with it), start it if not.
+# The F-keys used to always start a new copy, and three of them ran commands
+# that no longer exist here (google-chrome-stable, Telegram, obsidian).
+class=$1; shift
+out=$(i3-msg "[class=\"(?i)^($class)\$\"] focus" 2>/dev/null)
+case "$out" in
+  *'"success":true'*) exit 0 ;;
+esac
+setsid "$@" >/dev/null 2>&1 &

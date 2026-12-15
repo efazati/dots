@@ -148,16 +148,21 @@ bindsym $mod+$mark+space exec --no-startup-id ~/.config/rofi/handy
 #bindsym $mod+$mark+space exec --no-startup-id rofi_verbose
 #bindsym $mod+space exec --no-startup-id dmenu_run
 
-bindsym $mod+F1 exec --no-startup-id firefox
-bindsym $mod+Shift+F1 exec --no-startup-id google-chrome-stable
-bindsym $mod+F5 exec --no-startup-id Telegram
-bindsym $mod+F3 [class="Cursor"] focus
+# Apps, by use (rofi launch counts, Dec 2026). ~/bin/app goes to the app
+# when it is open and starts it when not.
+bindsym $mod+F1 exec --no-startup-id ~/bin/app firefox firefox
+bindsym $mod+Shift+F1 exec --no-startup-id ~/bin/app chromium chromium
+bindsym $mod+F2 exec --no-startup-id ~/bin/app jetbrains-pycharm-ce pycharm-community
+bindsym $mod+Shift+F2 exec --no-startup-id ~/bin/app dbeaver dbeaver
+bindsym $mod+F3 exec --no-startup-id ~/bin/app cursor cursor
+bindsym $mod+Shift+F3 exec --no-startup-id ~/bin/app code code
+bindsym $mod+F4 exec --no-startup-id ~/bin/app zoom zoom-client
+bindsym $mod+F5 exec --no-startup-id ~/bin/app telegramdesktop telegram-desktop
+bindsym $mod+F6 exec --no-startup-id chromium --profile-directory=Default --app-id=dlgohinmglaoopaiplliaecdpmnepmga
+bindsym $mod+s exec --no-startup-id ~/bin/app slack slack
 # bindsym $mod+F3 [class="code-oss"] focus
-bindsym $mod+Shift+F3 exec --no-startup-id code
-bindsym $mod+F2 exec --no-startup-id obsidian
 # bindsym $mod+b exec --no-startup-id  xfce4-screenshooter -c -r
 bindsym $mod+b exec --no-startup-id  flameshot gui
-bindsym $mod+s exec --no-startup-id slack
 
 bindsym $mod+$mark+F7 exec --no-startup-id bash ~/bin/screen/external.sh
 bindsym $mod+F7 exec --no-startup-id bash ~/bin/screen/default.sh
@@ -404,7 +409,7 @@ gaps right 4
 exec --no-startup-id "firefox"
 #exec --no-startup-id "doublecmd"
 exec --no-startup-id "slack"
-exec --no-startup-id "Telegram"
+exec --no-startup-id "telegram-desktop"
 exec --no-startup-id "spotify"
 # VS Code no longer opens at login (his ask, 15 Dec): $mod+Shift+F3
 # exec --no-startup-id "code"
