@@ -139,7 +139,7 @@ bindsym $mod+q kill
 bindsym $mod+space exec --no-startup-id rofi -show drun -show-icons
 bindsym $alt+Tab exec --no-startup-id rofi -show window -show-icons
 #bindsym $mod+$mark+space exec --no-startup-id rofi  -show trans_ -modi trans_:alt~/.config/rofi/translate.py
-bindsym $mod+$mark+space exec --no-startup-id rofi -show actions -modi "actions:~/.config/rofi/handy-actions,web:~/.config/rofi/handy-web,ssh:~/.config/rofi/handy-ssh,dev:~/.config/rofi/handy-dev" -display-actions Actions -display-web Web -display-ssh SSH -display-dev Dev
+bindsym $mod+$mark+space exec --no-startup-id ~/.config/rofi/handy
 #bindsym $mod+$mark+space exec --no-startup-id rofi_verbose
 #bindsym $mod+space exec --no-startup-id dmenu_run
 
