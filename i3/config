@@ -115,9 +115,7 @@ focus_on_window_activation focus
 #font -misc-fixed-medium-r-normal--13-120-75-75-C-70-iso10646-1
 # Titles and tabs. Pango, so Persian titles are shaped, with Noto Naskh
 # Arabic picked up for them as a fallback.
-# Tab names are shown in polybar (scripts/title.py); i3 draws its tab bar
-# only as a thin strip, blue for the active tab: hence size 0.
-font pango:monospace 0
+font pango:Noto Sans SemiBold 10
 #font pango:Terminus 14px
 # Use Mouse+$mod to drag floating windows to their wanted position
 floating_modifier $mod
