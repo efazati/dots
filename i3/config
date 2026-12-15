@@ -123,7 +123,8 @@ exec --no-startup-id "dunst"
 # Applets
 exec --no-startup-id "nm-applet &"
 exec --no-startup-id "blueman-applet &"
-exec --no-startup-id "xfce4-clipman &"
+# clipboard history: greenclip (xfce4-clipman kept dropping entries)
+exec --no-startup-id ~/.local/bin/greenclip daemon
 exec --no-startup-id "flameshot &"
 # Synergy 3 service is WantedBy=graphical-session.target, which bare i3 never
 # activates — start it explicitly so the KVM comes up at login.
@@ -400,6 +401,8 @@ bindsym $mod+Shift+n exec --no-startup-id dunstctl action 0
 # bring the last closed notification back; dunst's own ctrl+grave could
 # not be grabbed here (another program holds it)
 bindsym $mod+grave exec --no-startup-id dunstctl history-pop
+# clipboard history in rofi; picking an entry puts it back on the clipboard
+bindsym $mod+c exec --no-startup-id rofi -modi "clipboard:/home/efazati/.local/bin/greenclip print" -show clipboard -run-command '{cmd}'
 bindsym $mod+j exec --no-startup-id ~/bin/vlc-overlay seek -10
 bindsym $mod+k exec --no-startup-id ~/bin/vlc-overlay seek 10
 bindsym $mod+minus exec --no-startup-id ~/bin/vlc-overlay opacity -10

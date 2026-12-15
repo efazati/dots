@@ -99,6 +99,7 @@ G = {  # name -> (FontAwesome 4.7 codepoint, colour)
     "folder": ("\uf07b", GOLD), "globe": ("\uf0ac", BLUE), "server": ("\uf233", GREEN),
     "cubes": ("\uf1b3", BLUE), "code": ("\uf121", PURPLE), "cog": ("\uf013", GREY),
     "cube": ("\uf1b2", CYAN), "magic": ("\uf0d0", PURPLE),
+    "desktop": ("\uf108", CYAN), "clipboard": ("\uf0ea", GOLD),
 }
 
 
@@ -271,7 +272,7 @@ def ssh_hosts():
 def system():
     icons = {"lock": "lock", "suspend": "moon", "shutdown": "power", "reboot": "reboot",
              "shot": "camera", "dnd": "bell-off", "history": "bell", "speaker": "speaker",
-             "vpn": "shield", "i3": "refresh", "polybar": "bars", "htop": "chart"}
+             "vpn": "shield", "screens": "desktop", "clipboard": "clipboard", "i3": "refresh", "polybar": "bars", "htop": "chart"}
     s = [
         ("lock", "Lock screen", "", lambda: run("setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png", shell=True), 3),
         ("suspend", "Suspend", "", lambda: run(["systemctl", "suspend"]), 2),
@@ -282,6 +283,8 @@ def system():
         ("history", "Last notification again", "", lambda: run(["dunstctl", "history-pop"]), 1),
         ("speaker", "Speaker…", "pick output", lambda: run([SCRIPTS + "/audio.sh", "--menu"]), 2),
         ("vpn", "VPN…", "WireGuard, NetworkManager", lambda: run([SCRIPTS + "/vpn.sh", "--menu"]), 1),
+        ("screens", "Screens…", "laptop, external, extend, mirror", lambda: run([HOME + "/bin/screen-layout", "--menu"]), 2),
+        ("clipboard", "Clipboard history", "Super+c", lambda: run(["rofi", "-modi", "clipboard:" + HOME + "/.local/bin/greenclip print", "-show", "clipboard", "-run-command", "{cmd}"]), 2),
         ("i3", "Reload i3", "", lambda: run(["i3-msg", "reload"]), 0.5),
         ("polybar", "Restart polybar", "", lambda: run(["polybar-msg", "cmd", "restart"]), 0.5),
         ("htop", "htop", "", lambda: run(TERM + ["htop"]), 1),

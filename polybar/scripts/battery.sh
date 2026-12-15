@@ -11,6 +11,24 @@ cap=$(cat $bat/capacity 2>/dev/null || echo "?")
 status=$(cat $bat/status 2>/dev/null)
 online=$(cat $ac/online 2>/dev/null || echo 0)
 
+# Low battery warning, once per step on the way down (20, 10, 5) and reset
+# when the charger goes in. polybar runs this every 5 s, so it doubles as
+# the watcher: no extra daemon to keep alive.
+warned="${XDG_RUNTIME_DIR:-/tmp}/battery-warned"
+if [ "$online" = "1" ] || [ "$status" = "Charging" ]; then
+  rm -f "$warned"
+elif [[ "$cap" =~ ^[0-9]+$ ]]; then
+  last=$(cat "$warned" 2>/dev/null || echo 100)
+  for step in 5 10 20; do
+    if [ "$cap" -le "$step" ] && [ "$last" -gt "$step" ]; then
+      urg=normal; [ "$step" -le 10 ] && urg=critical
+      notify-send -u "$urg" -a Battery -i battery-caution "Battery ${cap}%" "Plug in the charger"
+      echo "$step" > "$warned"
+      break
+    fi
+  done
+fi
+
 if [ "$status" = "Charging" ]; then
   # charging: a green block, impossible to miss
   echo "%{B#2E7D32}%{F#FFFFFF}  %{T5}%{T-} ${cap}% %{F-}%{B-}"

@@ -1,0 +1,44 @@
+#!/bin/bash
+# Screen layouts, for whatever monitor is plugged in today.
+#   layout.sh --menu         rofi list (handy: Actions > Screens…)
+#   layout.sh <layout>       laptop | external | right | left | above | mirror
+# default.sh and external.sh named fixed outputs (DP-1, HDMI-1, ...) and a
+# monitor on another port did nothing; this finds the connected one. After a
+# change, polybar is restarted so each screen gets its bars and the tray
+# lands on the primary one.
+LAYOUTS="laptop	Laptop screen only
+external	External monitor only
+right	Extend: monitor on the right
+left	Extend: monitor on the left
+above	Extend: monitor above
+mirror	Mirror the laptop"
+
+outputs() { xrandr --query | awk '/ connected/{print $1}'; }
+laptop=$(outputs | grep -E '^(eDP|LVDS)' | head -1)
+ext=$(outputs | grep -vE '^(eDP|LVDS)' | head -1)
+
+apply() {
+  local off=""
+  for o in $(xrandr --query | awk '/ disconnected/{print $1}'); do off="$off --output $o --off"; done
+  case "$1" in
+    laptop)   xrandr --output "$laptop" --auto --primary ${ext:+--output $ext --off} $off ;;
+    external) [ -n "$ext" ] && xrandr --output "$ext" --auto --primary --output "$laptop" --off $off ;;
+    right)    [ -n "$ext" ] && xrandr --output "$laptop" --auto --output "$ext" --auto --primary --right-of "$laptop" $off ;;
+    left)     [ -n "$ext" ] && xrandr --output "$laptop" --auto --output "$ext" --auto --primary --left-of "$laptop" $off ;;
+    above)    [ -n "$ext" ] && xrandr --output "$laptop" --auto --output "$ext" --auto --primary --above "$laptop" $off ;;
+    mirror)   [ -n "$ext" ] && xrandr --output "$laptop" --auto --primary --output "$ext" --auto --same-as "$laptop" $off ;;
+    *) echo "unknown layout: $1" >&2; exit 2 ;;
+  esac || { notify-send -a Screens "no external monitor connected"; exit 1; }
+  sleep 1
+  setsid "$HOME/.config/polybar/launch.sh" >/dev/null 2>&1 &
+  notify-send -a Screens -t 2000 "$(echo "$LAYOUTS" | awk -F'\t' -v k="$1" '$1==k{print $2}')"
+}
+
+if [ "$1" = "--menu" ]; then
+  if [ -n "$ext" ]; then rows="$LAYOUTS"; head="$ext connected"
+  else rows=$(echo "$LAYOUTS" | head -1); head="no external monitor"; fi
+  pick=$(echo "$rows" | cut -f2 | rofi -dmenu -i -p "Screens" -mesg "$head" -format i -no-custom) || exit 0
+  apply "$(echo "$rows" | sed -n "$((pick+1))p" | cut -f1)"
+else
+  apply "$1"
+fi
