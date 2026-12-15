@@ -1,152 +1,254 @@
 #!/usr/bin/env python3
-import sys
-import json
+"""handy: one rofi menu for the things reached for all day.
 
-import os
-import subprocess
+    rofi -show handy -modi handy:~/.config/rofi/handy.py      (Super+Ctrl+space)
+
+Most of the list builds itself, so it never goes stale the way a hand-kept
+list did (the old one was 20 entries, half of them samples):
+  ssh        every Host in ~/.ssh/config, opens in a terminal
+  project    every git repo in ~/projects, opens in VS Code
+  kube       kubectl contexts; picking one switches to it (current marked)
+  docker     running containers; opens a shell inside
+  config     the dotfiles worth editing (i3, polybar, dunst, rofi, zsh, ...)
+  system     lock, suspend, screenshot, Do Not Disturb, speaker, VPN, reload
+  web        a few fixed links
+plus the user's own entries from ~/handy.json (types command, url,
+clipboard, type, path, ssh), kept as they were.
+
+Ordering is frecency: how often and how recently each entry was picked,
+kept in ~/.cache/handy/usage.json (the old script wrote ranks back into
+handy.json on every pick).
+
+Rofi script protocol: called with no argument it prints the rows; called
+again with the picked row, ROFI_INFO carries that row's id. Anything it
+starts must let go of stdout, or rofi waits for it.
+"""
+import json, os, subprocess, sys, time, glob, html
+
+HOME = os.path.expanduser("~")
+USER_FILE = os.path.join(HOME, "handy.json")
+USAGE = os.path.join(HOME, ".cache", "handy", "usage.json")
+TERM = ["urxvt", "-e"]
+DIM = "#8B93A1"
+SCRIPTS = os.path.join(HOME, ".config", "polybar", "scripts")
+
+# label, icon, kind
+KINDS = {
+    "ssh": ("ssh", "utilities-terminal"),
+    "project": ("project", "folder-documents"),
+    "kube": ("kube", "network-workgroup"),
+    "docker": ("docker", "package-x-generic"),
+    "config": ("config", "preferences-system"),
+    "system": ("system", "emblem-system"),
+    "web": ("web", "web-browser"),
+    "command": ("command", "utilities-terminal"),
+    "url": ("web", "web-browser"),
+    "clipboard": ("copy", "edit-copy"),
+    "type": ("type", "input-keyboard"),
+    "path": ("folder", "folder"),
+}
 
 
-from operator import itemgetter 
+def run(cmd, shell=False):
+    subprocess.Popen(cmd, shell=shell, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
 
-DOCKER_COMMAND = "docker run -it %s -v '$HOME/.private:/work/.private' -v '$HOME/bin/:/work/bin' -v '$HOME/vpn/:/work/vpn' -v '$HOME/.ssh:/work/.ssh' -v '$HOME/.aws:/work/.aws' --dns 8.8.8.8 --privileged efazati/tizi"
 
-class Handy:
-    
-    HANDY_PATH = os.path.expanduser('~/handy.json')
-    SSH_LIST_PATH = os.path.expanduser('~/.private/ssh.txt')
+def out(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout
+    except Exception:
+        return ""
 
-    def __init__(self, path=None):
-        self.data = []
 
-        self.handy_path = path or self.HANDY_PATH
-        self.ssh_path = self.SSH_LIST_PATH
-        self.data_stack = self.load_data_stack(handy_path=self.handy_path, ssh_path=self.ssh_path)
+def notify(msg):
+    run(["notify-send", "-a", "handy", "-t", "2500", msg])
 
-    def load_data_stack(self, handy_path, ssh_path):
-        json_file = open(handy_path)
+
+# ---------------------------------------------------------------- entries
+# each entry: id, kind, name, hint, action (a callable taking no arguments)
+
+def ssh_hosts():
+    hosts = []
+    try:
+        for line in open(os.path.join(HOME, ".ssh", "config")):
+            parts = line.split()
+            if len(parts) >= 2 and parts[0].lower() == "host":
+                hosts += [h for h in parts[1:] if not any(c in h for c in "*?!")]
+    except OSError:
+        pass
+    for h in hosts:
+        yield ("ssh:" + h, "ssh", h, "", lambda h=h: run(TERM + ["ssh", h]))
+
+
+def projects():
+    for g in sorted(glob.glob(os.path.join(HOME, "projects", "*", ".git"))):
+        p = os.path.dirname(g)
+        yield ("project:" + p, "project", os.path.basename(p), "~/projects",
+               lambda p=p: run(["code", p]))
+
+
+def kube():
+    cur = out(["kubectl", "config", "current-context"]).strip()
+    for c in out(["kubectl", "config", "get-contexts", "-o", "name"]).split():
+        hint = "current" if c == cur else ""
+        def act(c=c):
+            subprocess.run(["kubectl", "config", "use-context", c], capture_output=True)
+            notify(f"kubectl → {c}")
+        yield ("kube:" + c, "kube", c, hint, act)
+
+
+def docker():
+    for line in out(["docker", "ps", "--format", "{{.Names}}\t{{.Image}}"]).splitlines():
+        name, _, image = line.partition("\t")
+        yield ("docker:" + name, "docker", name, image,
+               lambda n=name: run(TERM + ["docker", "exec", "-it", n, "sh", "-c", "bash || sh"]))
+
+
+def configs():
+    files = [
+        ("i3", "~/.config/i3/config"), ("polybar", "~/.config/polybar/config.ini"),
+        ("dunst", "~/.config/dunst/dunstrc"), ("rofi theme", "~/.config/rofi/theme.rasi"),
+        ("handy", "~/.config/rofi/handy.py"), ("handy entries", "~/handy.json"),
+        ("zsh", "~/.zshrc"), ("ssh", "~/.ssh/config"), ("picom", "~/.config/picom/picom.conf"),
+        ("dotfiles repo", "~/projects/dots"),
+    ]
+    for name, path in files:
+        full = os.path.expanduser(path)
+        yield ("config:" + path, "config", name, path, lambda f=full: run(["code", f]))
+
+
+def system():
+    yield ("sys:lock", "system", "Lock screen", "", lambda: run(
+        "setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png", shell=True))
+    yield ("sys:suspend", "system", "Suspend", "", lambda: run(["systemctl", "suspend"]))
+    yield ("sys:shot", "system", "Screenshot area", "flameshot", lambda: run(["flameshot", "gui", "-d", "400"]))
+    yield ("sys:dnd", "system", "Do Not Disturb on/off", "notifications",
+           lambda: run(["dunstctl", "set-paused", "toggle"]))
+    yield ("sys:speaker", "system", "Speaker…", "pick output", lambda: run([SCRIPTS + "/audio.sh", "--menu"]))
+    yield ("sys:vpn", "system", "VPN…", "WireGuard and NetworkManager", lambda: run([SCRIPTS + "/vpn.sh", "--menu"]))
+    yield ("sys:history", "system", "Last notification", "dunst history", lambda: run(["dunstctl", "history-pop"]))
+    yield ("sys:i3", "system", "Reload i3", "", lambda: run(["i3-msg", "reload"]))
+    yield ("sys:polybar", "system", "Restart polybar", "", lambda: run(["polybar-msg", "cmd", "restart"]))
+    yield ("sys:htop", "system", "htop", "", lambda: run(TERM + ["htop"]))
+
+
+def web():
+    for name, url in [("GitHub pull requests", "https://github.com/pulls"),
+                      ("Deputy", "https://deputy.efazati.org:7720/")]:
+        yield ("web:" + url, "web", name, url, lambda u=url: run(["xdg-open", u]))
+
+
+# the old list's placeholders, and wg0 up/down which vpn.sh replaced
+SKIP = {("debug", "debug"), ("ssh", "sample_ssh"), ("command", "wg_up"), ("command", "wg_down")}
+
+
+def user_entries():
+    try:
+        data = json.load(open(USER_FILE))
+    except (OSError, ValueError):
+        return
+    for it in data:
+        t, n = it.get("type", ""), it.get("name", "")
+        if (t, n) in SKIP or t not in KINDS:
+            continue
+        if t == "command":
+            act = lambda c=it["txt"]: run(c, shell=True)
+        elif t == "url":
+            act = lambda u=it["host"]: run(["xdg-open", u])
+        elif t == "clipboard":
+            def act(x=it["txt"]):
+                subprocess.run(["xclip", "-selection", "clipboard"], input=x, text=True)
+                notify("copied")
+        elif t == "type":
+            act = lambda x=it["txt"]: run(["xdotool", "sleep", "0.6", "type", "--", x])
+        elif t == "path":
+            act = lambda p=os.path.expanduser(it["path"]): run(["urxvt", "-cd", p])
+        elif t == "ssh":
+            act = lambda h=f'{it["user"]}@{it["host"]}': run(TERM + ["ssh", h])
+        hint = it.get("host") or it.get("path") or ""
+        yield (f"user:{t}:{n}", t, n, hint, act)
+
+
+SOURCES = [user_entries, system, ssh_hosts, projects, kube, docker, configs, web]
+
+
+def entries():
+    for src in SOURCES:
         try:
-            ssh_file = open(ssh_path)
-        except:
-            ssh_file = []
-        data = json.load(json_file)
-        raw_data = json_file.read()
-        old_host = []
-        for item in data:
-            if "host" in item:
-                old_host.append(item['host'])
-        for host in ssh_file:
-            host = host.strip()
-            if host not in old_host:
-                data.append({"category": "work", "user": "mefazati", "type": "ssh", "host": host, "name": host})
-        return data
+            yield from src()
+        except Exception:
+            continue
 
-    def main_menu(self):
-        printing_items = []
-        data_stack_with_rank = []
-        sorted_data_stack_with_rank = []
-        # sorted_data_stack = sorted(data_stack, key=lambda k: ("rank" not in k, int(k.get("rank", 0))))
-        for item in self.data_stack:
-            txt = '{:10s}\t{:40s}\t{:10s}'.format(item['type'], item['name'], item['category'])
-            data_stack_with_rank.append({"rank":item.get("rank", 0), "txt":txt})
-        sorted_data_stack_with_rank = sorted(data_stack_with_rank, key=itemgetter('rank'), reverse = True)
-        for item in sorted_data_stack_with_rank:
-            printing_items.append(item['txt'])
-        print('\n'.join(printing_items))
 
-    def increase_rank(self, requested_item):
-        rank = self.data_stack[self.data_stack.index(requested_item)].get("rank", 0)
-        self.data_stack[self.data_stack.index(requested_item)]['rank'] = rank + 1
-        with open(self.handy_path, 'w') as outfile:
-            json.dump(self.data_stack, outfile, indent=4)
+# ---------------------------------------------------------------- frecency
 
-    def open_ssh(self, requested_item):
-        ssh_host = requested_item['user']+"@"+requested_item['host']
-        tags = requested_item.get('requirements', '').split(",")
-        envs = f"-e SSH_HOST='{ssh_host}'"  
-        use_docker = False
-        if 'vpn' in tags:
-            use_docker = True
-            envs = envs + " -e USE_VPN='true'"
-        if 'wg' in tags:
-            use_docker = True
-            envs = envs + " -e USE_WG='true'"
-        if 'vault' in tags:
-            use_docker = True
-            envs = envs + " -e USE_VAULT='true' -e VAULT_FOLDER='" + requested_item['vault'] + "'"
+def load_usage():
+    try:
+        return json.load(open(USAGE))
+    except (OSError, ValueError):
+        return {}
 
-        # ssh_command = "--entrypoint /work/bin/ssh_over_vpn.sh "+ envs + DOCKER_COMMAND
-        ssh_command = DOCKER_COMMAND % ("--entrypoint /work/bin/ssh_over_vpn.sh "+ envs)
-        if use_docker:
-            command = "/usr/bin/urxvt -e sh -c \""+ssh_command+";zsh\"" 
-        else:
-            command = "/usr/bin/urxvt -e sh -c \"ssh -o 'ConnectionAttempts 20' -v "+ssh_host+";zsh\""
-        p = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def open_path(self, requested_item):
-        command = "/usr/bin/urxvt -e sh -c \"cd "+requested_item['path']+";zsh\"" 
-        p = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def score(u, now):
+    if not u:
+        return 0.0
+    if u[1] is None:  # carried over from a rank in handy.json, counted as a month old
+        u = [u[0], now - 30 * 86400]
+    count, last = u
+    age_days = (now - last) / 86400
+    return count / (1 + age_days / 7)  # a week-old pick weighs half
 
-    def open_url(self, requested_item):
-        # command = "firefox --new-tab --url " + requested_item['host']
-        command = "xdg-open " + requested_item['host']
-        # command = "/usr/bin/urgxvt -e sh -c \""+command+";zsh\"" 
-        p = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def open_type_text(self, requested_item):
-        command = "xdotool sleep 1 type " +requested_item['txt'] 
-        p = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def bump(eid):
+    usage = load_usage()
+    count, _ = usage.get(eid, [0, 0])
+    usage[eid] = [count + 1, time.time()]
+    os.makedirs(os.path.dirname(USAGE), exist_ok=True)
+    json.dump(usage, open(USAGE, "w"))
 
-    def open_saving_clipboard(self, requested_item):
-        command = "echo " +requested_item['txt'] + " | xclip -selection c"
-        p = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def open_command(self, requested_item):
-        command = requested_item['txt']
-        p = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+# ---------------------------------------------------------------- rofi
 
-    def debug(self):
-        ssh_comamnd = DOCKER_COMMAND % ("--entrypoint /bin/bash")
-        command = "/usr/bin/urxvt -e sh -c \""+ssh_command+";zsh\"" 
-        p = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def row(e):
+    eid, kind, name, hint, _ = e
+    label, icon = KINDS.get(kind, (kind, "application-x-executable"))
+    text = f"{html.escape(name)}"
+    if hint.startswith("http"):
+        hint = hint.split("/")[2]  # the host is enough to recognise a link
+    if hint:
+        text += f"  <span size='small' foreground='{DIM}'>{html.escape(hint)}</span>"
+    text += f"  <span size='small' foreground='#5F6774'>{label}</span>"
+    return f"{text}\0icon\x1f{icon}\x1finfo\x1f{eid}"
 
-    def command_parser(self, command):
-        # item_type = command.split("#")[0].strip()
-        # name = command.split("#")[1].strip()
-        item_type = command.split("\t")[0].strip()
-        name = command.split("\t")[1].strip()
-        # print(name)
-        # print(item_type)
-        requested_item = next(row for row in self.data_stack if row["name"]==name and row["type"]==item_type)
-        
-        if item_type == "ssh":
-            self.open_ssh(requested_item)
 
-        elif item_type == "path":
-            self.open_path(requested_item)
+def main():
+    if len(sys.argv) > 1 and os.environ.get("ROFI_RETV", "0") != "0":
+        eid = os.environ.get("ROFI_INFO", "")
+        for e in entries():
+            if e[0] == eid:
+                bump(eid)
+                e[4]()
+                break
+        return
+    print("\0prompt\x1fhandy")
+    print("\0markup-rows\x1ftrue")
+    print("\0no-custom\x1ftrue")
+    usage, now = load_usage(), time.time()
+    es = list(entries())
+    # the old script kept ranks inside handy.json; they still count until
+    # the entry has been picked here
+    try:
+        for it in json.load(open(USER_FILE)):
+            eid = "user:%s:%s" % (it.get("type"), it.get("name"))
+            if it.get("rank") and eid not in usage:
+                usage[eid] = [it["rank"], None]
+    except (OSError, ValueError):
+        pass
+    order = {k: i for i, k in enumerate(["user", "sys", "ssh", "project", "kube", "docker", "config", "web"])}
+    es.sort(key=lambda e: (-score(usage.get(e[0]), now), order.get(e[0].split(":")[0], 9), e[2].lower()))
+    for e in es:
+        print(row(e))
 
-        elif item_type == "url" or item_type == "repo":
-            self.open_url(requested_item)
-        
-        elif item_type == "clipboard":
-            self.open_saving_clipboard(requested_item)
 
-        elif item_type == "type":
-            self.open_type_text(requested_item)
-
-        elif item_type == "command":
-            self.open_command(requested_item)
-
-        elif item_type == "debug":
-            self.debug()
-
-        self.increase_rank(requested_item)
-        sys.exit(0)
-        return      
-
-if __name__ == "__main__":
-    args = sys.argv
-    handy = Handy()
-    if len(args) > 1:
-        handy.command_parser(args[1])
-    else:
-        handy.main_menu()
+main()
