@@ -14,4 +14,4 @@ currency_rates=$(curl -s "$URL" "${HEADERS[@]}" -X POST --data 'ScriptManager1=L
 bitcoin_price=$(curl -s "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd" | jq -r '"BTC:" + (.bitcoin.usd | tostring)' || echo "BTC:0")
 
 # Print results
-echo "\$$currency_rates | $bitcoin_price"
+echo "%{F#8B93A1}USD%{F-} $currency_rates   %{F#8B93A1}BTC%{F-} ${bitcoin_price#BTC:}"

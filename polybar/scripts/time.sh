@@ -1,19 +1,8 @@
 #!/bin/bash
-
-export TZ=America/Los_Angeles
-pdt=`date +%H:%M`
-
-export TZ=America/New_York
-est=`date +%H:%M`
-
-export TZ=Asia/Tehran
-ir=`date +%H:%M`
-
-export TZ=Asia/Muscat
-om=`date +%H:%M`
-
-export TZ=Europe/Dublin
-ie=`date +%H:%M`
-
-echo "%{F#F0C674}PDT%{F-} $pdt  |  %{F#F0C674}EST%{F-} $est  |  %{F#F0C674}IE%{F-} $ie  |  %{F#F0C674}IR%{F-} $ir  |  %{F#F0C674}OM%{F-} $om"
- 
+# The other time zones: dim label, bright time, spaces instead of "|".
+out=""
+for z in "PDT America/Los_Angeles" "EST America/New_York" "IE Europe/Dublin" "IR Asia/Tehran" "OM Asia/Muscat"; do
+  set -- $z
+  out+="%{F#8B93A1}$1%{F-} $(TZ=$2 date +%H:%M)   "
+done
+echo "${out%   }"

@@ -42,7 +42,7 @@ print() {
     then
         echo %{u"$green"}%{+u}%{T4}%{F"$green"}%{T-}%{F-} "$connected_interface"
     else
-        echo %{T4}%{T-}
+        echo "%{F#8B93A1}%{T5}%{T-}%{F-}"
     fi
 }
 

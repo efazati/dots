@@ -23,6 +23,7 @@ since the pointer then never enters VLC at all. So "away" is VLC's resting
 state and "here" the only way into it.
   vlc-overlay play    play/pause
   vlc-overlay seek N  seek N seconds (negative goes back)
+  vlc-overlay key K   send VLC hotkey K (b next audio track, v next subtitle)
   vlc-overlay opacity N  change VLC opacity when not focused by N percent
 
 Transparency itself is picom's (opacity-rule on class vlc). Click-through is
@@ -43,8 +44,12 @@ def notify(msg):
 
 
 def vlc_windows():
-    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "^vlc$"],
-                       capture_output=True, text=True)
+    # Only VLC's main window. Searching by class alone also returns its
+    # right-click menus and tooltips: override-redirect popups with no i3
+    # frame, so frame_of() is the popup itself and click-through emptied
+    # their input shape, leaving every menu unclickable.
+    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "^vlc$",
+                        "--name", "VLC media player"], capture_output=True, text=True)
     return [int(w) for w in r.stdout.split()]
 
 
@@ -90,7 +95,11 @@ def click(want=None):
     else:
         if os.path.exists(STATE):
             os.remove(STATE)
-        subprocess.run(["i3-msg", "-q", '[class="vlc"] floating enable, sticky enable, focus'])
+        # an ordinary (tiled) VLC stays tiled: floating it here is what made
+        # Super+y throw a normal window loose over the workspace
+        for w in wins:
+            cmd = "focus" if is_normal(w) else "floating enable, sticky enable, focus"
+            subprocess.run(["i3-msg", "-q", f"[id={w}] {cmd}"])
         if want is None:
             notify("VLC دوباره کلیک می‌گیرد")
 
@@ -234,6 +243,20 @@ def vlc_focused():
     return '"vlc"' in r.stdout.lower()
 
 
+def key(k):
+    # VLC's own hotkey (b audio track, v subtitle) sent without leaving the
+    # overlay: its track menus need clicks, which click-through takes away,
+    # so focus goes to VLC for the one keypress and back to where it was.
+    # VLC shows the new track on its own OSD, so no notify here.
+    wins = vlc_windows()
+    if not wins:
+        notify("VLC باز نیست")
+        return
+    prev = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True).stdout.strip()
+    subprocess.run(["i3-msg", "-q", f"[id={wins[0]}] focus"])
+    subprocess.run(["xdotool", "key", "--clearmodifiers", k])
+    if prev and int(prev) not in wins:
+        subprocess.run(["i3-msg", "-q", f"[id={prev}] focus"])
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "click":
@@ -257,6 +280,8 @@ def main():
     elif cmd == "seek":
         us = int(float(sys.argv[2]) * 1_000_000)
         subprocess.run(MPRIS + ["org.mpris.MediaPlayer2.Player.Seek", f"int64:{us}"])
+    elif cmd == "key":
+        key(sys.argv[2])
     elif cmd == "opacity":
         opacity(int(sys.argv[2]))
     else:

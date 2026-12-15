@@ -128,9 +128,7 @@ exec --no-startup-id "flameshot &"
 # Synergy 3 service is WantedBy=graphical-session.target, which bare i3 never
 # activates — start it explicitly so the KVM comes up at login.
 exec --no-startup-id "systemctl --user start synergy.service"
-# Mark the main monitor primary (polybar tray lives on the primary bar).
-# Re-runs on i3 reload; harmless no-op if HDMI-A-0 isn't connected.
-exec_always --no-startup-id "xrandr --output HDMI-A-0 --primary"
+# polybar/launch.sh marks a primary output (i3/set-primary.sh) for the tray.
 # start a terminal
 bindsym $mod+Return exec --no-startup-id urxvt
 
@@ -177,8 +175,8 @@ bindsym $mod+Ctrl+0 exec --no-startup-id "gromit-mpx --redo"
 #bindsym $mod+Shift+F2 exec bingpic.sh
 
 #bindsym $mod+l exec /bin/lock
-bindsym $mod+l exec i3lock -t -i ~/images/lock.png
-bindsym $mod+$mark+q exec i3lock -t -i ~/images/lock.png
+bindsym $mod+l exec --no-startup-id "setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png"
+bindsym $mod+$mark+q exec --no-startup-id "setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png"
 
 bindsym $mod+t exec firefox --new-tab --url google.com
 
@@ -401,3 +399,5 @@ bindsym $mod+k exec --no-startup-id ~/bin/vlc-overlay seek 10
 bindsym $mod+minus exec --no-startup-id ~/bin/vlc-overlay opacity -10
 bindsym $mod+equal exec --no-startup-id ~/bin/vlc-overlay opacity 10
 bindsym $mod+BackSpace exec --no-startup-id ~/bin/vlc-overlay hide
+bindsym $mod+Shift+a exec --no-startup-id ~/bin/vlc-overlay key b
+bindsym $mod+Shift+z exec --no-startup-id ~/bin/vlc-overlay key v

@@ -1,0 +1,32 @@
+#!/bin/bash
+# Battery for polybar, read straight from sysfs.
+# Why not polybar's internal/battery: 3.5.7 decides "charging" from the
+# battery's status alone, and this System76 reports "Not charging" once it
+# sits plugged in at its charge limit, which polybar shows as discharging.
+# Being on the charger was then indistinguishable from running on battery.
+# It also looks for an adapter named ADP1; here it is AC.
+bat=/sys/class/power_supply/BAT0
+ac=/sys/class/power_supply/AC
+cap=$(cat $bat/capacity 2>/dev/null || echo "?")
+status=$(cat $bat/status 2>/dev/null)
+online=$(cat $ac/online 2>/dev/null || echo 0)
+
+if [ "$status" = "Charging" ]; then
+  # charging: a green block, impossible to miss
+  echo "%{B#2E7D32}%{F#FFFFFF}  %{T5}%{T-} ${cap}% %{F-}%{B-}"
+elif [ "$online" = "1" ]; then
+  # on the charger but not charging (full, or held at the charge limit)
+  echo "%{F#A3D977}%{T5}%{T-} ${cap}%%{F-}"
+else
+  if   [ "$cap" -lt 15 ]; then icon=""; color="#F53C3C"
+  elif [ "$cap" -lt 35 ]; then icon=""; color="#FFA900"
+  elif [ "$cap" -lt 60 ]; then icon=""; color=""
+  elif [ "$cap" -lt 85 ]; then icon=""; color=""
+  else icon=""; color=""
+  fi
+  if [ -n "$color" ]; then
+    echo "%{F$color}%{T5}$icon%{T-} ${cap}%%{F-}"
+  else
+    echo "%{T5}$icon%{T-} ${cap}%"
+  fi
+fi
