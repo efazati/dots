@@ -55,8 +55,6 @@ while true; do
   if [ "$def" = "$prev_if" ]; then dn=$(( (rx-prev_rx)/2 )); un=$(( (tx-prev_tx)/2 )); else dn=0; un=0; fi
   prev_if=$def; prev_rx=$rx; prev_tx=$tx
   speeds="%{F$DOWN}%{T5}"$''"%{T-}%{F-}%{T8} $(human $dn)%{T-} %{F$UP}%{T5}"$''"%{T-}%{F-}%{T8} $(human $un)%{T-}"
-  ts=""
-  ip -4 -o addr show tailscale0 2>/dev/null | grep -q inet && ts="  %{F$ON}%{T5}"$''"%{T-}%{F-}%{F$DIM} TS%{F-}"
   # the default network first, its speeds right after it, then the others
   first=${out%%   *}; rest=""; [ "$first" != "$out" ] && rest="   ${out#*   }"
   echo "$first  $speeds$rest"
