@@ -22,7 +22,8 @@ workspace "$w4"   output $screen0
 workspace "$w5"   output $screen0
 
 for_window [workspace=$w2] layout tabbed
-for_window [workspace=$w3] layout tabbed
+# not tabbed: the rule ran for every new window and nested tabbed containers six deep, and i3 puts no gaps between windows inside a tabbed container
+# for_window [workspace=$w3] layout tabbed
 
 
 assign [class="firefox"]     $w1
@@ -395,12 +396,12 @@ for_window [all] title_format "‎%title"
 # gaps between windows and from the screen edge. Needs i3 4.22+: Ubuntu 22.04
 # ships 4.20, so 4.24 is built from source into ~/.local/bin (i3 restarts
 # itself by name, and ~/.local/bin comes first on its PATH).
-gaps inner 5
+gaps inner 14
 gaps outer 0
-gaps top -3
-gaps bottom -3
-gaps left 4
-gaps right 4
+gaps top -12
+gaps bottom -12
+gaps left -5
+gaps right -5
 
 # start apps
 exec --no-startup-id "firefox"

@@ -1,1 +1,3 @@
-.ideaespanso/match/private.yml
+.idea
+espanso/match/private.yml
+*.bak-*

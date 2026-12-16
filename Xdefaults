@@ -56,3 +56,12 @@ URxvt.iso14755_52: false
 URxvt.geometry: 400x400
 
 urxvt.saveLines: 1000000
+! Tab bar: dark strip, current tab in the polybar/prompt yellow, the
+! others as dim grey blocks; hidden when there is only one tab.
+URxvt.tabbedalt.autohide: true
+URxvt.tabbedalt.tabbar-fg: 244
+URxvt.tabbedalt.tabbar-bg: 233
+URxvt.tabbedalt.tab-fg: 16
+URxvt.tabbedalt.tab-bg: 223
+URxvt.tabbedalt.idle-fg: 250
+URxvt.tabbedalt.idle-bg: 236

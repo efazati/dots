@@ -291,37 +291,38 @@ sub refresh {
       $ofs = 7;
    }
 
+   # Tabs drawn as rounded pills: Nerd Font half circles (U+E0B6, U+E0B4)
+   # in the pill colour on the bar colour make the ends, a terminal icon
+   # and the number lead the name. Needs "Symbols Nerd Font" in
+   # URxvt.font (the proportional one: urxvt drops the Mono one as too big
+   # for the cell, and most icons too, which is why it is e795); without it the caps show as boxes.
+   my ($capl, $capr, $icon) = ("\x{e0b6}", "\x{e0b4}", "\x{e795}");
    for my $tab (@{ $self->{tabs} }) {
       $idx++;
       my $act = $self->tab_activity_mark($tab);
-      my $txt;
-
-      if ($self->{tab_numbers}){
-         $txt = sprintf "%d-%s",  $idx, $tab->{name};
-      }else{
-         $txt = sprintf "%s", $tab->{name};
-      }
-
-      $txt = sprintf "%s%s%s", $act, $txt, $act;
-
+      my $cur = $tab == $self->{cur};
+      my $body = $self->{tab_numbers}
+         ? sprintf(" %s %d %s ", $icon, $idx, $tab->{name})
+         : sprintf(" %s %s ", $icon, $tab->{name});
+      # activity on a tab in the background: a dot after the name, in the
+      # colour the timeouts give it (red for fresh output)
+      my $dot = (!$cur && $act ne ' ') ? "\x{25cf} " : "";
+      my $txt = $capl . $body . $dot . $capr;
       my $len = length $txt;
-
-      # fill offset in $text with $txt + "|"
-      substr $text, $ofs, $len + 1, "$txt|";
-
-      # find and fill with proper colors
-      if ($tab == $self->{cur}) {
-         @$rend[$ofs .. $ofs + $len - 1] = ($self->{rs_tab}) x $len;
-      } else {
-         if ($act eq "*") {
-            @$rend[$ofs .. $ofs + $len - 1] = ($self->{rs_tab_act}) x $len;
-         } elsif ($act eq $self->{timeouts}[0][1]) {
-            @$rend[$ofs .. $ofs + $len - 1] = ($self->{rs_tab_acd}) x $len;
-         } elsif ($act ne " ") {
-            @$rend[$ofs .. $ofs + $len - 1] = ($self->{rs_tab_acs}) x $len;
-         }
+      last if $ofs + $len > $ncol;
+      substr $text, $ofs, $len + 1, "$txt ";
+      my ($rs_body, $rs_cap) = $cur
+         ? ($self->{rs_tab}, $self->{rs_cap_cur})
+         : ($self->{rs_tab_idle}, $self->{rs_cap_idle});
+      @$rend[$ofs .. $ofs + $len - 1] = ($rs_body) x $len;
+      $rend->[$ofs] = $rs_cap;
+      $rend->[$ofs + $len - 1] = $rs_cap;
+      if ($dot ne "") {
+         my $rs_dot = $act eq '*' ? $self->{rs_dot_act}
+            : $act eq $self->{timeouts}[0][1] ? $self->{rs_dot_acd}
+            : $self->{rs_dot_acs};
+         $rend->[$ofs + $len - 3] = $rs_dot;
       }
-
       # sub with make current will activate events with mouse buttons
       push @ofs, [ $ofs, $ofs + $len, sub { $_[0]->make_current ($tab) } ];
       $ofs += $len + 1;
@@ -564,6 +565,17 @@ sub init {
 
    $self->{rs_tabbar} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $fg + 2, $bg + 2);
    $self->{rs_tab} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $tabfg + 2, $tabbg + 2);
+   # Tabs that are not current get a block of their own, a step lighter
+   # than the bar, so every tab reads as a tab and the current one stands out.
+   my $idlefg = ($self->x_resource ("idle-fg") or 8);
+   my $idlebg = ($self->x_resource ("idle-bg") or $bg);
+   $self->{rs_tab_idle} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $idlefg + 2, $idlebg + 2);
+   # the pill ends: drawn in the pill colour on the bar colour
+   $self->{rs_cap_cur} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $tabbg + 2, $bg + 2);
+   $self->{rs_cap_idle} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $idlebg + 2, $bg + 2);
+   $self->{rs_dot_act} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $active + 2, $idlebg + 2);
+   $self->{rs_dot_acs} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $actives + 2, $idlebg + 2);
+   $self->{rs_dot_acd} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $actived + 2, $idlebg + 2);
    $self->{rs_tab_act} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $active + 2, $bg + 2);
    $self->{rs_tab_acs} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $actives + 2, $bg + 2);
    $self->{rs_tab_acd} = urxvt::SET_COLOR(urxvt::DEFAULT_RSTYLE, $actived + 2, $bg + 2);
