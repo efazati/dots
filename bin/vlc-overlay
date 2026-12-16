@@ -44,13 +44,22 @@ def notify(msg):
 
 
 def vlc_windows():
-    # Only VLC's main window. Searching by class alone also returns its
-    # right-click menus and tooltips: override-redirect popups with no i3
-    # frame, so frame_of() is the popup itself and click-through emptied
-    # their input shape, leaving every menu unclickable.
-    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "^vlc$",
-                        "--name", "VLC media player"], capture_output=True, text=True)
-    return [int(w) for w in r.stdout.split()]
+    # Only VLC's main window, on any workspace: one that is not on screen is
+    # unmapped, so --onlyvisible would miss exactly the VLC to be brought here.
+    # Searching by class alone also returns its right-click menus and
+    # tooltips: override-redirect popups with no i3 frame, so frame_of() is
+    # the popup itself and click-through emptied their input shape, leaving
+    # every menu unclickable. This xdotool takes one pattern for all of
+    # --class/--name (they OR, and a second pattern is an error), so the
+    # title is searched and the class checked with xprop.
+    r = subprocess.run(["xdotool", "search", "--name", "VLC media player"],
+                       capture_output=True, text=True)
+    out = []
+    for w in r.stdout.split():
+        c = subprocess.run(["xprop", "-id", w, "WM_CLASS"], capture_output=True, text=True).stdout
+        if '"vlc"' in c.lower():
+            out.append(int(w))
+    return out
 
 
 def frame_of(x, dpy, win):
@@ -108,7 +117,7 @@ def set_opacity(val):
     import re
     conf = os.path.expanduser("~/.config/picom/picom.conf")
     text = open(conf).read()
-    m = re.search(r'"(\d+):class_g = .vlc. && !focused[^"]*"', text)
+    m = re.search(r'"(\d+):class_g = .vlc. [^"]*!focused[^"]*"', text)
     old = int(m.group(1))
     text = text[:m.start(1)] + str(val) + text[m.end(1):]
     open(conf, "w").write(text)
@@ -119,6 +128,11 @@ def set_opacity(val):
     return old
 
 
+HIDDEN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "vlc-overlay-opacity")
+def unhide():
+    if os.path.exists(HIDDEN):
+        set_opacity(int(open(HIDDEN).read()))
+        os.remove(HIDDEN)
 def hide():
     # the film out of sight for a moment (sound keeps playing): opacity to 0,
     # and the level it had is kept so the same key puts it back
@@ -141,7 +155,7 @@ def opacity(step):
     import re
     conf = os.path.expanduser("~/.config/picom/picom.conf")
     text = open(conf).read()
-    m = re.search(r'"(\d+):class_g = .vlc. && !focused[^"]*"', text)
+    m = re.search(r'"(\d+):class_g = .vlc. [^"]*!focused[^"]*"', text)
     val = max(10, min(100, int(m.group(1)) + step))
     text = text[:m.start(1)] + str(val) + text[m.end(1):]
     open(conf, "w").write(text)
@@ -160,9 +174,14 @@ def new():
     # it into the overlay. Flagged once per window, since i3 runs for_window
     # again on every title change and VLC retitles itself with each file.
     seen = set(open(SEEN).read().split()) if os.path.exists(SEEN) else set()
-    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "VLC media player"],
-                       capture_output=True, text=True)
+    r = subprocess.run(["echo", " ".join(map(str, vlc_windows()))], capture_output=True, text=True)
     fresh = [w for w in r.stdout.split() if w not in seen]
+    if fresh:
+        # a hidden overlay left behind by the last VLC would make every
+        # later one invisible the moment it lost focus
+        if os.path.exists(STATE):
+            os.remove(STATE)
+        unhide()
     for w in fresh:
         subprocess.run(["xprop", "-id", w, "-f", "_VLC_NORMAL", "32c", "-set", "_VLC_NORMAL", "1"])
     with open(SEEN, "a") as f:
@@ -174,7 +193,13 @@ def mode():
     if not wins:
         notify("VLC باز نیست")
         return
-    to_normal = os.path.exists(STATE) or not is_normal(wins[0])
+    # decided by the window alone: the click-through file outlives the VLC
+    # that made it, and a stale one sent an already-normal window "to
+    # normal" again, so the key seemed to need pressing twice
+    # Overlay is what i3 shows, a floating window without the normal flag;
+    # the flag alone is not enough, since a VLC i3 tiled before the flag was
+    # set reads as "overlay" and the key then sent it back to tiled.
+    to_normal = not is_normal(wins[0]) and is_floating(wins[0])
     if to_normal:
         if os.path.exists(STATE):
             click(False)
@@ -190,13 +215,32 @@ def mode():
             subprocess.run(["xprop", "-id", str(w), "-remove", "_VLC_NORMAL"])
         # VLC's own fullscreen (f) would hide everything under it, so it is
         # left first; the window is then made as big as the screen instead
+        name = [x for x in json.loads(subprocess.run(["i3-msg", "-t", "get_workspaces"],
+                capture_output=True, text=True).stdout) if x["focused"]][0]["name"]
         subprocess.run(["i3-msg", "-q", '[class="vlc" title="VLC media player"] fullscreen disable, '
+                        f'move container to workspace "{name}", '
                         "floating enable, sticky enable, border pixel 0, "
                         f'resize set {ws["width"]} px {ws["height"]} px, move position {ws["x"]} px {ws["y"]} px'])
+        unhide()
         click(True)
         notify("VLC روی صفحه شد (overlay)")
 
 
+def is_floating(wid):
+    import json
+    tree = json.loads(subprocess.run(["i3-msg", "-t", "get_tree"], capture_output=True, text=True).stdout)
+    def walk(n, fl):
+        if n.get("window") == wid:
+            return fl
+        for c in n.get("nodes", []):
+            r = walk(c, fl)
+            if r is not None:
+                return r
+        for c in n.get("floating_nodes", []):
+            r = walk(c, True)
+            if r is not None:
+                return r
+    return bool(walk(tree, False))
 def is_normal(w):
     r = subprocess.run(["xprop", "-id", str(w), "_VLC_NORMAL"], capture_output=True, text=True)
     return "= 1" in r.stdout
@@ -215,8 +259,7 @@ def tree_rect(wid):
 
 def fill():
     import json
-    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "VLC media player"],
-                       capture_output=True, text=True)
+    r = subprocess.run(["echo", " ".join(map(str, vlc_windows()))], capture_output=True, text=True)
     if not r.stdout.split():
         notify("VLC باز نیست")
         return
@@ -272,7 +315,14 @@ def main():
     elif cmd == "away":
         click(True)
     elif cmd == "toggle":
-        click(vlc_focused())
+        # by the click-through state, not by focus: with focus_follows_mouse
+        # the pointer takes focus off VLC the moment it moves, and the
+        # focus-based toggle then kept answering "here", never "away"
+        wins = vlc_windows()
+        if wins and is_normal(wins[0]):
+            subprocess.run(["i3-msg", "-q", f"[id={wins[0]}] focus"])
+        else:
+            click(not os.path.exists(STATE))
     elif cmd == "here":
         click(False)
     elif cmd == "play":
