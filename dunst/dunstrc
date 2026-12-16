@@ -7,6 +7,13 @@
     follow = mouse
     # width x height(max) - right + top: just under the top bar
     geometry = "340x6-14+52"
+    # The same for dunst 1.7+, which dropped geometry and starts at 300 px in
+    # the corner without these (arch runs 1.13, system76 Ubuntu's 1.5). Each
+    # version ignores the other's keys with a warning, so both stay.
+    width = 340
+    origin = top-right
+    offset = 14x52
+    notification_limit = 6
     indicate_hidden = yes
     shrink = no
     transparency = 0
@@ -38,6 +45,10 @@
     icon_position = left
     min_icon_size = 24
     max_icon_size = 28
+    # 1.7+: icons by theme name, found in any size; Yaru is Ubuntu only,
+    # so a machine without it falls back to Adwaita. 1.5 reads icon_path.
+    icon_theme = "Yaru, Adwaita"
+    enable_recursive_icon_lookup = true
     icon_path = /usr/share/icons/Yaru/48x48/status/:/usr/share/icons/Yaru/48x48/devices/:/usr/share/icons/Yaru/48x48/apps/:/usr/share/icons/Adwaita/48x48/status/:/usr/share/icons/Adwaita/48x48/devices/
 
     sticky_history = yes
@@ -52,6 +63,8 @@
     mouse_middle_click = close_all
     mouse_right_click = close_current
 
+# dunst 1.5 only: 1.7+ dropped keyboard shortcuts and ignores this section
+# (closing there is by click; $mod+grave in i3 brings the last one back)
 [shortcuts]
     close = ctrl+space
     close_all = ctrl+shift+space
