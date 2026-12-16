@@ -85,7 +85,13 @@ def notify(msg):
 # into ~/.cache/handy/icons by ImageMagick: themed app icons came in mixed
 # styles and many names were missing from Yaru. Sites use their own favicon
 # where Chromium has one (the same files dunst shows).
-FA_FONT = "/usr/share/fonts/opentype/font-awesome/FontAwesome.otf"
+def _fa_font():
+    # Asked of fontconfig, not a fixed path: Ubuntu keeps it at
+    # opentype/font-awesome/FontAwesome.otf, Arch at TTF/fontawesome-webfont.ttf,
+    # and with the Ubuntu path on arch every icon was drawn empty.
+    r = subprocess.run(["fc-match", "-f", "%{file}", "FontAwesome"], capture_output=True, text=True)
+    return r.stdout.strip() or "/usr/share/fonts/opentype/font-awesome/FontAwesome.otf"
+FA_FONT = _fa_font()
 ICONS = os.path.join(CACHE, "icons")
 FAVICONS = os.path.join(HOME, ".local", "share", "dunst-icons")
 BLUE, RED, GREEN, ORANGE, PURPLE, CYAN, GOLD, GREY = (
@@ -105,7 +111,8 @@ G = {  # name -> (FontAwesome 4.7 codepoint, colour)
 
 def glyph(name):
     path = os.path.join(ICONS, name + ".png")
-    if not os.path.exists(path) and name in G:
+    # an empty file is an icon drawn without the font: draw it again
+    if (not os.path.exists(path) or os.path.getsize(path) < 400) and name in G:
         os.makedirs(ICONS, exist_ok=True)
         ch, colour = G[name]
         subprocess.run(["convert", "-background", "none", "-fill", colour, "-font", FA_FONT,
