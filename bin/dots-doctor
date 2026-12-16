@@ -69,15 +69,17 @@ for f in "$DOTS"/bin/*; do
   ln -sfn "$f" "$t" && fixed+=("~/bin/$n")
 done
 
-# 2. Python modules for polybar's title (Persian shaping). Arch's pip wants
+# 2. Python modules: polybar's title (Persian shaping), and Xlib for
+# bin/dunst-keys (Ctrl+Space on dunst 1.7+). Arch's pip wants
 # --break-system-packages for a user install; Ubuntu 22.04's pip 22 does not
 # know the option, hence the second try.
-if ! python3 -c "import arabic_reshaper, bidi" 2>/dev/null && have pip3; then
-  pip3 install -q --user --break-system-packages arabic-reshaper python-bidi 2>/dev/null \
-    || pip3 install -q --user arabic-reshaper python-bidi 2>/dev/null
-  python3 -c "import arabic_reshaper, bidi" 2>/dev/null \
-    && fixed+=("arabic-reshaper, python-bidi") \
-    || notes+=("pip3 install --user arabic-reshaper python-bidi failed")
+pymods="arabic_reshaper, bidi, Xlib"; pypkgs="arabic-reshaper python-bidi python-xlib"
+if ! python3 -c "import $pymods" 2>/dev/null && have pip3; then
+  pip3 install -q --user --break-system-packages $pypkgs 2>/dev/null \
+    || pip3 install -q --user $pypkgs 2>/dev/null
+  python3 -c "import $pymods" 2>/dev/null \
+    && fixed+=("$pypkgs") \
+    || notes+=("pip3 install --user $pypkgs failed")
 fi
 
 # 3. greenclip: no distro ships it, upstream publishes one static binary.

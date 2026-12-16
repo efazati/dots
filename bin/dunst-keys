@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Ctrl+Space closes a dunst notification again, on dunst 1.7 and later.
+
+dunst 1.5 grabbed its [shortcuts] keys itself, and only while a notification
+was on screen. 1.7 dropped them: on arch (1.13) Ctrl+Space did nothing. Binding
+the keys in i3 instead would take Ctrl+Space from every program all the time
+(completion in an editor, for one), so this does what 1.5 did: dunst starts it
+for every notification (a script rule in dunstrc), it grabs the keys, and it
+lets them go and exits as soon as nothing is showing.
+
+  Ctrl+Space          close the newest
+  Ctrl+Shift+Space    close all
+  Ctrl+Shift+.        open the actions menu
+
+One copy at a time (a lock file); dunst 1.5, which still has its own keys,
+makes it exit at once.
+"""
+import fcntl, os, re, select, subprocess, sys
+
+def dunst_major_minor():
+    out = subprocess.run(["dunst", "--version"], capture_output=True, text=True).stdout
+    m = re.search(r"(\d+)\.(\d+)", out)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+def displayed():
+    r = subprocess.run(["dunstctl", "count", "displayed"], capture_output=True, text=True)
+    try:
+        return int(r.stdout.strip())
+    except ValueError:
+        return 0
+
+if dunst_major_minor() < (1, 7):
+    sys.exit(0)
+
+lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dunst-keys.lock"), "w")
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except OSError:
+    sys.exit(0)  # already running for an earlier notification
+
+try:
+    from Xlib import X, XK, display, error
+except ImportError:
+    sys.exit("dunst-keys: python Xlib missing (pip3 install --user python-xlib; dots-doctor does it)")
+
+d = display.Display()
+root = d.screen().root
+keys = {
+    (XK.XK_space, X.ControlMask): ["dunstctl", "close"],
+    (XK.XK_space, X.ControlMask | X.ShiftMask): ["dunstctl", "close-all"],
+    (XK.XK_period, X.ControlMask | X.ShiftMask): ["dunstctl", "context"],
+}
+# a grab names the exact modifier set, so NumLock (Mod2) and CapsLock on
+# would each make the key miss: grab every combination of the two
+extra = [0, X.LockMask, X.Mod2Mask, X.LockMask | X.Mod2Mask]
+grabs = {}
+catcher = error.CatchError(error.BadAccess)
+for (sym, mods), cmd in keys.items():
+    code = d.keysym_to_keycode(sym)
+    grabs[(code, mods)] = cmd
+    for e in extra:
+        root.grab_key(code, mods | e, True, X.GrabModeAsync, X.GrabModeAsync, onerror=catcher)
+d.sync()
+if catcher.get_error():
+    # someone else holds one of them; the others still work
+    print("dunst-keys: a key is grabbed by another program", file=sys.stderr)
+
+fd = d.fileno()
+while True:
+    if not select.select([fd], [], [], 0.3)[0] and displayed() == 0:
+        break
+    while d.pending_events():
+        ev = d.next_event()
+        if ev.type != X.KeyPress:
+            continue
+        mods = ev.state & (X.ControlMask | X.ShiftMask | X.Mod1Mask | X.Mod4Mask)
+        cmd = grabs.get((ev.detail, mods))
+        if cmd:
+            subprocess.run(cmd)
+d.close()  # the grabs go with the connection

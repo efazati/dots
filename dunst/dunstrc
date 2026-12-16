@@ -142,3 +142,10 @@
 [site_dashboard_stripe_com]
     body = "*dashboard.stripe.com*"
     new_icon = /home/efazati/.local/share/dunst-icons/dashboard.stripe.com.png
+
+# Every notification starts bin/dunst-keys, which gives Ctrl+Space and the
+# rest of [shortcuts] back on dunst 1.7+ while something is on screen (and
+# exits at once on 1.5, which still grabs them itself).
+[keys]
+    summary = "*"
+    script = ~/bin/dunst-keys
