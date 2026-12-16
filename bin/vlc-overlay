@@ -14,7 +14,7 @@
 workspace and keeps focus, which is the opposite of an overlay. This only
 makes the floating window as big as the workspace, bars left visible.
 
-An ordinary VLC carries the X property _VLC_NORMAL, which picom's opacity-rule
+An ordinary VLC carries the X property _VLC_NORMAL, which picom's window rules
 checks: i3 marks are invisible to picom, so the flag has to live on the window.
 
 With focus_follows_mouse on, merely passing the pointer over VLC would take
@@ -25,7 +25,7 @@ state and "here" the only way into it.
   vlc-overlay seek N  seek N seconds (negative goes back)
   vlc-overlay opacity N  change VLC opacity when not focused by N percent
 
-Transparency itself is picom's (opacity-rule on class vlc). Click-through is
+Transparency itself is picom's (a rule on class vlc in picom.conf). Click-through is
 not something picom can do: X sends a click to whatever window sits under the
 pointer however transparent it looks, so this empties the input shape of the
 i3 frame around VLC. Setting it on VLC's own window is not enough, the click
@@ -99,9 +99,9 @@ def set_opacity(val):
     import re
     conf = os.path.expanduser("~/.config/picom/picom.conf")
     text = open(conf).read()
-    m = re.search(r'"(\d+):class_g = .vlc. && !focused[^"]*"', text)
-    old = int(m.group(1))
-    text = text[:m.start(1)] + str(val) + text[m.end(1):]
+    m = re.search(r'class_g = .vlc. && !focused[^"]*";\s*opacity = ([\d.]+)', text)
+    old = round(float(m.group(1)) * 100)
+    text = text[:m.start(1)] + str(val / 100) + text[m.end(1):]
     open(conf, "w").write(text)
     subprocess.run(["pkill", "-x", "picom"])
     subprocess.run(["sleep", "0.3"])
@@ -127,14 +127,14 @@ def hide():
 
 
 def opacity(step):
-    # picom reads opacity-rule only at start, so the rule is rewritten and
+    # picom reads its rules only at start, so the rule is rewritten and
     # picom restarted: a blink of the screen, but no second source of truth
     import re
     conf = os.path.expanduser("~/.config/picom/picom.conf")
     text = open(conf).read()
-    m = re.search(r'"(\d+):class_g = .vlc. && !focused[^"]*"', text)
-    val = max(10, min(100, int(m.group(1)) + step))
-    text = text[:m.start(1)] + str(val) + text[m.end(1):]
+    m = re.search(r'class_g = .vlc. && !focused[^"]*";\s*opacity = ([\d.]+)', text)
+    val = max(10, min(100, round(float(m.group(1)) * 100) + step))
+    text = text[:m.start(1)] + str(val / 100) + text[m.end(1):]
     open(conf, "w").write(text)
     subprocess.run(["pkill", "-x", "picom"])
     subprocess.run(["sleep", "0.3"])
