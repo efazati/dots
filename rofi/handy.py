@@ -267,7 +267,7 @@ def system():
              "shot": "camera", "dnd": "bell-off", "history": "bell", "speaker": "speaker",
              "vpn": "shield", "screens": "desktop", "clipboard": "clipboard", "i3": "refresh", "polybar": "bars", "htop": "chart"}
     s = [
-        ("lock", "Lock screen", "", lambda: run("setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png", shell=True), 3),
+        ("lock", "Lock screen", "", lambda: run([os.path.join(HOME, "bin", "lock")]), 3),
         ("suspend", "Suspend", "", lambda: run(["systemctl", "suspend"]), 2),
         ("shutdown", "Shut down", "", lambda: run(["systemctl", "poweroff"]), 3),
         ("reboot", "Reboot", "", lambda: run(["systemctl", "reboot"]), 1),

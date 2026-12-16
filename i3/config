@@ -198,8 +198,8 @@ bindsym $mod+Ctrl+0 exec --no-startup-id "gromit-mpx --redo"
 #bindsym $mod+Shift+F2 exec bingpic.sh
 
 #bindsym $mod+l exec /bin/lock
-bindsym $mod+l exec --no-startup-id "setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png"
-bindsym $mod+$mark+q exec --no-startup-id "setxkbmap -layout us,ir; i3lock -t -i ~/images/lock.png"
+bindsym $mod+l exec --no-startup-id ~/bin/lock
+bindsym $mod+$mark+q exec --no-startup-id ~/bin/lock
 
 bindsym $mod+t exec firefox --new-tab --url google.com
 
@@ -432,7 +432,11 @@ exec --no-startup-id "chromium"
 exec --no-startup-id ~/bin/synergy-start.sh
 # exec --no-startup-id "gromit-mpx"
 #exec --no-startup-id "google-chrome"
-exec --no-startup-id xautolock -time 3 -locker lock
+# Lock after 3 idle minutes and before suspend: X's own screensaver timer,
+# which xss-lock turns into ~/bin/lock (packaged on Ubuntu and Arch alike,
+# unlike xautolock, whose "lock" never existed anyway).
+exec --no-startup-id xset s 180 180
+exec --no-startup-id xss-lock --transfer-sleep-lock -- ~/bin/lock -n
 
 # --- VLC overlay: see-through over everything (picom), one key in and out: $mod+Shift+u
 exec_always --no-startup-id "pgrep -x picom >/dev/null || picom -b --config ~/.config/picom/picom.conf"

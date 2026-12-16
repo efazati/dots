@@ -1,0 +1,10 @@
+#!/bin/sh
+# The one way the screen is locked: the key, handy, and xss-lock when idle
+# or going to sleep all call this. The idle lock used to be xautolock
+# calling a "lock" that existed nowhere, so it never locked, and xautolock
+# is not in Arch's repos at all. The layout goes back to us,ir first so the
+# password is typed in the layout it was set in. Extra arguments go to
+# i3lock (xss-lock passes -n, to hold suspend until the lock is up).
+DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+setxkbmap -layout us,ir
+exec i3lock -t -i "$DOTS/images/lock.png" "$@"

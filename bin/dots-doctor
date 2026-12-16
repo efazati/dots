@@ -40,7 +40,9 @@ deps=(  "rofi         rofi              rofi"
         "playerctl    playerctl         playerctl"
         "jq           jq                jq"
         "flameshot    flameshot         flameshot"
-        "xautolock    xautolock         xautolock"
+        "i3lock       i3lock            i3lock"
+        "xss-lock     xss-lock          xss-lock"
+        "xset         xorg-xset         x11-xserver-utils"
         "pip3         python-pip        python3-pip" )
 
 # fonts the bar, rofi and urxvt name; a missing one draws boxes or, for

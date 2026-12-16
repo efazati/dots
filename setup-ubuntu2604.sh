@@ -12,7 +12,7 @@ sudo apt-get update -y
 # Install packages one-by-one so a renamed/missing name on 26.04 doesn't abort the rest.
 PKGS=(
   # window manager + session
-  i3 i3lock xautolock feh rofi polybar dunst suckless-tools lxappearance arandr
+  i3 i3lock xss-lock feh rofi polybar dunst suckless-tools lxappearance arandr
   # Xorg input drivers — Ubuntu 26.04 is Wayland-first and ships without these,
   # so an Xorg session (i3) has NO working mouse/keyboard until they're installed.
   xserver-xorg-input-all xserver-xorg-input-libinput xinit
