@@ -1,0 +1,72 @@
+# Would a machine set up today come out working? arch did not: the configs
+# came through the symlinks and half of what they call was missing, and
+# nobody knew until a key did nothing. So every push sets the dots up on a
+# fresh Arch and a fresh Ubuntu 22.04 (system76) and fails if dots-doctor
+# still finds anything missing, and checks this public repo for secrets and
+# for LAN/VPN addresses, which belong in efazati/dots-private.
+name: fresh machine
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  public-repo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: secrets, whole history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: no private addresses in the tree
+        run: |
+          re='(^|[^0-9.])(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}([^0-9]|$)'
+          if git grep -n -I -E "$re" -- . ':!*.ttf'; then
+            echo "::error::LAN/VPN addresses belong in efazati/dots-private"
+            exit 1
+          fi
+      - name: scripts parse
+        run: |
+          for f in $(git ls-files '*.sh' bin rofi polybar/scripts i3); do
+            case "$(head -1 "$f")" in
+              *python*) python3 -m py_compile "$f" ;;
+              *sh*) bash -n "$f" ;;
+            esac
+          done
+
+  setup:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [archlinux:latest, ubuntu:22.04]
+    container: ${{ matrix.image }}
+    env:
+      DOTS_CI: "1"
+    steps:
+      - name: base tools
+        run: |
+          if command -v pacman >/dev/null; then
+            pacman -Syu --noconfirm --needed git curl python fontconfig xz tar
+          else
+            apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git curl python3 fontconfig xz-utils
+          fi
+      - uses: actions/checkout@v4
+      - name: packages dots-doctor asks for
+        run: |
+          pkgs=$(bin/dots-doctor --packages)
+          echo "installing: $pkgs"
+          if command -v pacman >/dev/null; then
+            pacman -S --noconfirm --needed $pkgs i3-wm
+          else
+            DEBIAN_FRONTEND=noninteractive apt-get install -y $pkgs
+          fi
+      - name: dots-doctor finds nothing missing
+        run: bin/dots-doctor
+      - name: i3 accepts the config (Arch's i3; Ubuntu 22.04 runs a 4.24 built from source)
+        if: startsWith(matrix.image, 'archlinux')
+        run: i3 -C -c i3/config

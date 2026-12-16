@@ -15,6 +15,12 @@
 # it sends one notification naming the packages and the exact command for
 # this distro, and says the same on stdout when run by hand.
 # Silent when all is well, so it can run at every login.
+#
+#   dots-doctor              check, fix, report
+#   dots-doctor --packages   print the missing packages, one a line (for CI
+#                            and for: sudo pacman -S $(dots-doctor --packages))
+# DOTS_CI=1: a machine without his GitHub key (CI) is not short of anything
+# for lacking dots-private.
 
 DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 fixed=() packages=() notes=()
@@ -103,7 +109,7 @@ fi
 # machine with his GitHub key can clone it; anywhere else the public dots
 # still work, with fewer sites in handy and no personal espanso triggers.
 PRIV="$(dirname "$DOTS")/dots-private"
-if [ ! -d "$PRIV/.git" ]; then
+if [ ! -d "$PRIV/.git" ] && [ -z "$DOTS_CI" ]; then
   if git clone -q git@github.com:efazati/dots-private.git "$PRIV" 2>/dev/null; then
     fixed+=("cloned dots-private")
   else
@@ -164,11 +170,20 @@ if command -v fc-list >/dev/null; then
     [ -n "$(fc-list ":family=$fam" 2>/dev/null | head -1)" ] && continue
     pkg=$([ "$pm" = pacman ] && echo "$p_pac" || echo "$p_apt")
     if [ -n "$pkg" ]; then packages+=("$pkg")
+    elif [ "$fam" = "Symbols Nerd Font" ] && mkdir -p "$fdir" \
+         && curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.tar.xz \
+            | tar -xJ -C "$fdir" --wildcards "*.ttf" 2>/dev/null; then
+      # no Ubuntu package; upstream's release is two files
+      fc-cache -f "$fdir" >/dev/null 2>&1; fixed+=("Symbols Nerd Font")
     else notes+=("font \"$fam\" missing: from github.com/ryanoasis/nerd-fonts into ~/.local/share/fonts")
     fi
   done
 fi
 mapfile -t packages < <(printf '%s\n' "${packages[@]}" | sort -u | sed '/^$/d')
+if [ "$1" = "--packages" ]; then
+  [ ${#packages[@]} -gt 0 ] && printf '%s\n' "${packages[@]}"
+  exit 0
+fi
 
 # 5. report
 body=
