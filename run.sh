@@ -67,6 +67,10 @@ ZSH= sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/maste
 # Config folder
 ln -s $(realpath ./i3) $HOME/.config/
 ln -s $(realpath ./polybar) $HOME/.config/
+# polybar draws Persian as loose letters in the wrong order; scripts/title.py
+# shapes it with these. Without them the title falls back to raw text (arch,
+# 16 Dec 2026). --break-system-packages: Arch refuses a user pip otherwise.
+pip3 install --user --break-system-packages arabic-reshaper python-bidi
 ln -s $(realpath ./rofi) $HOME/.config/
 ln -s $(realpath ./dunst) $HOME/.config/
 ln -s $(realpath ./picom) $HOME/.config/
