@@ -11,6 +11,7 @@ sudo apt install -y \
     rxvt-unicode \
     htop \
     polybar \
+    picom \
     rofi \
     tmux \
     fonts-font-awesome \

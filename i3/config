@@ -61,9 +61,12 @@ set $w10 ~:Misc
 # Slack sets class "slack" (lowercase); match case-insensitively.
 assign [class="(?i)^slack$"]  $w6
 # Huddle / video call windows float instead of tiling into the chat tabs.
-# Anchored: for_window re-runs on every title change and the main window's
-# title is the open channel, so an unanchored match floats it too.
-for_window [class="(?i)^slack$" title="^(?i)huddle"] floating enable, resize set 900px 610px, move position center
+# for_window re-runs on every title change and the main window's title is the
+# current view ("Huddles - <workspace> - Slack" for the huddle history list),
+# so: re-tile the main window whenever its title changes, then float only real
+# huddle windows. Order matters: the float rule must come second.
+for_window [class="(?i)^slack$" title="(?i) - slack$"] floating disable
+for_window [class="(?i)^slack$" title="^(?i)huddle(?!s - )"] floating enable, resize set 900px 610px, move position center
 assign [class="TelegramDesktop"]       $w6
 assign [class="telegram"]       $w6
 for_window [class="TelegramDesktop" title="^(?!Media viewer$)"] resize set width 30 ppt
@@ -81,6 +84,13 @@ assign [class="Sunsama"]    $w7
 assign [class="obsidian"]    $w8
 
 for_window [class="synergy"] floating enable, resize set 900px 610px
+
+# Zoom: popups/toolbars (annotation "drawing" bar, share toolbar, etc.) get
+# tiled and then vanish on focus change, so float everything except the main
+# windows. Toolbars/overlays stay sticky and never steal focus.
+for_window [class="(?i)^zoom$" title="^(?!(Meeting|Zoom Meeting|Zoom Workplace|Zoom)( - .*)?$)"] floating enable
+for_window [class="(?i)^zoom$" title="(?i)annotat|as_toolbar|whiteboard|zoom_linux_float"] sticky enable, border none
+no_focus [class="(?i)^zoom$" title="(?i)annotat|as_toolbar|whiteboard|zoom_linux_float"]
 
 set $jail jail
 

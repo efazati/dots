@@ -5,6 +5,9 @@
 PB=$(command -v ~/.local/bin/polybar || command -v polybar)
 killall -q polybar
 
+# Optional machine-local overrides (e.g. POLYBAR_DPI), not tracked in dots
+[ -f ~/.config/polybar.local ] && . ~/.config/polybar.local
+
 # Function to filter out unwanted network interfaces and check for assigned IP
 get_network_interfaces() {
     local count=0
