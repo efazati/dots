@@ -6,32 +6,35 @@
     monitor = 0
     follow = mouse
     # width x height(max) - right + top: just under the top bar
-    geometry = "340x6-14+52"
+    geometry = "380x6-14+52"
     # The same for dunst 1.7+, which dropped geometry and starts at 300 px in
     # the corner without these (arch runs 1.13, system76 Ubuntu's 1.5). Each
     # version ignores the other's keys with a warning, so both stay.
-    width = 340
+    width = 380
     origin = top-right
     offset = 14x52
     notification_limit = 6
     indicate_hidden = yes
     shrink = no
     transparency = 0
+    # 1.7+: each notification its own card, 8 px apart, rather than one
+    # block with lines between (1.5 has no gap and keeps the separator)
+    gap_size = 8
     separator_height = 1
     separator_color = "#2E333D"
-    padding = 8
-    horizontal_padding = 10
-    text_icon_padding = 10
+    padding = 12
+    horizontal_padding = 12
+    text_icon_padding = 12
     frame_width = 1
-    corner_radius = 8
+    corner_radius = 12
     sort = yes
     idle_threshold = 120
 
-    font = Noto Sans 9
+    font = Noto Sans 10
     line_height = 0
     markup = full
-    # app name small and grey, then the title in bold, then the body
-    format = "<b>%s</b>  <span size='small' foreground='#8B93A1'>%a</span>\n%b"
+    # app name small and grey on its own line, the title in bold, then the body
+    format = "<span size='small' foreground='#8B93A1'>%a</span>\n<b>%s</b>\n%b"
     alignment = left
     vertical_alignment = center
     show_age_threshold = 60
@@ -43,11 +46,16 @@
     show_indicators = no
 
     icon_position = left
-    min_icon_size = 24
-    max_icon_size = 28
+    # Slack and Chrome send the sender's picture: at 28 px it read as a dot.
+    # Not min 40: 1.7+ looks themed icons up by size and breeze has its
+    # status icons only up to 32, so the battery warning lost its icon.
+    min_icon_size = 32
+    max_icon_size = 48
+    icon_corner_radius = 10
     # 1.7+: icons by theme name, found in any size; Yaru is Ubuntu only,
-    # so a machine without it falls back to Adwaita. 1.5 reads icon_path.
-    icon_theme = "Yaru, Adwaita"
+    # so arch falls back to breeze-dark (status icons like battery-caution)
+    # and then Adwaita. 1.5 reads icon_path.
+    icon_theme = "Yaru, breeze-dark, Adwaita"
     enable_recursive_icon_lookup = true
     icon_path = /usr/share/icons/Yaru/48x48/status/:/usr/share/icons/Yaru/48x48/devices/:/usr/share/icons/Yaru/48x48/apps/:/usr/share/icons/Adwaita/48x48/status/:/usr/share/icons/Adwaita/48x48/devices/
 
@@ -94,6 +102,25 @@
 # web notifications came with no picture. The first line of their body is
 # the site, so each site is matched there and given its favicon, taken from
 # Chromium's own favicon cache into ~/.local/share/dunst-icons.
+
+# One colour per app on the frame, from the polybar palette, so where a
+# notification came from shows before it is read. Critical comes last so
+# its red wins over the app colour.
+[app_slack]
+    appname = "Slack"
+    frame_color = "#C792EA"
+[app_telegram]
+    appname = "*[Tt]elegram*"
+    frame_color = "#6CB6FF"
+[app_firefox]
+    appname = "Firefox"
+    frame_color = "#F5A65B"
+[app_chrome]
+    appname = "*Chrom*"
+    frame_color = "#F5A65B"
+[app_critical]
+    msg_urgency = critical
+    frame_color = "#EF6B73"
 
 [site_mail_google_com]
     body = "*mail.google.com*"
