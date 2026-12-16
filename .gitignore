@@ -1,3 +1,4 @@
 .idea
 espanso/match/private.yml
 *.bak-*
+__pycache__/

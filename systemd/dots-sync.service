@@ -1,0 +1,8 @@
+[Unit]
+Description=Sync efazati/dots and dots-private with GitHub
+After=network-online.target
+
+[Service]
+Type=oneshot
+# %h/bin/dots-sync is the link dots-doctor makes into the repo
+ExecStart=%h/bin/dots-sync

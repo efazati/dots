@@ -42,6 +42,14 @@ USER_FILE = os.path.join(HOME, "handy.json")
 CACHE = os.path.join(HOME, ".cache", "handy")
 USAGE = os.path.join(CACHE, "usage.json")
 SITES = os.path.join(CACHE, "sites.json")
+# The private half (efazati/dots-private, cloned beside this repo): sites of
+# the business and the house, and names for the LAN and VPN hosts. This repo
+# is public, and those addresses had been sitting in it.
+PRIVATE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "dots-private", "handy.json")
+try:
+    _PRIV = json.load(open(PRIVATE))
+except (OSError, ValueError):
+    _PRIV = {}
 TERM = ["urxvt", "-e"]
 SCRIPTS = os.path.join(HOME, ".config", "polybar", "scripts")
 DIM, FAINT = "#8B93A1", "#5F6774"
@@ -133,34 +141,18 @@ FIREFOX = "firefox"
 # and the business dashboards in Chromium, mail, calendar and the old work
 # accounts in Firefox.
 WEB = [
-    ("Deputy", "https://deputy.efazati.org:7720/", CHROMIUM),
-    ("Deputy on isc", "https://isc.efazati.org:7720/", CHROMIUM),
-    ("EasyEnv dashboard", "https://dashboard.easyenv.io/", CHROMIUM),
-    ("anydeploy dashboard", "https://dashboard.anydeploy.io/", CHROMIUM),
     ("Gmail", "https://mail.google.com/", FIREFOX),
     ("Calendar", "https://calendar.google.com/", FIREFOX),
     ("Google Chat", "https://chat.google.com/", CHROMIUM),
     ("GitHub", "https://github.com/", CHROMIUM),
     ("GitHub pull requests", "https://github.com/pulls", CHROMIUM),
-    ("Jira (Donedeploy)", "https://donedeploy.atlassian.net/jira/your-work", CHROMIUM),
-    ("Cloudflare", "https://dash.cloudflare.com/", CHROMIUM),
-    ("Stripe", "https://dashboard.stripe.com/", CHROMIUM),
-    ("Metabase", "https://metabase.donedeploy.com/", CHROMIUM),
-    ("Booking.com extranet", "https://app.business.booking.com/", CHROMIUM),
-    ("Apollo", "https://app.apollo.io/", CHROMIUM),
     ("LinkedIn", "https://www.linkedin.com/", CHROMIUM),
-    ("UniFi", "https://unifi.ui.com/", CHROMIUM),
-    ("Home Assistant", "http://192.168.55.39:8123/", FIREFOX),
     ("Claude", "https://claude.ai/", FIREFOX),
     ("ChatGPT", "https://chatgpt.com/", FIREFOX),
     ("1Password", "https://my.1password.com/", FIREFOX),
-    ("Terraform Cloud", "https://app.terraform.io/", FIREFOX),
     ("Amazon.ie", "https://www.amazon.ie/", CHROMIUM),
-    ("easyenv.io", "https://easyenv.io/", CHROMIUM),
-    ("techhome.ie", "https://techhome.ie/", CHROMIUM),
-    ("fairprice.ie", "https://fairprice.ie/", CHROMIUM),
-    ("rowaclub.io", "https://rowaclub.io/", CHROMIUM),
 ]
+WEB += [tuple(w) for w in _PRIV.get("web", [])]
 
 BROWSER_DBS = [
     (os.path.join(HOME, "snap/chromium/common/chromium/Default/History"),
@@ -208,13 +200,7 @@ def web():
 # ---------------------------------------------------------------- ssh
 
 # addresses that say nothing by themselves
-SSH_NAMES = {
-    "deputy@192.168.55.211": "blade (Deputy)",
-    "efazati@192.168.55.166": "isc",
-    "efazati@192.168.55.123": "arch",
-    "done@10.23.0.246": "EasyEnv Nexus",
-    "10.23.0.246": "EasyEnv Nexus",
-}
+SSH_NAMES = dict(_PRIV.get("ssh_names", {}))
 
 
 def ssh_history():

@@ -99,6 +99,59 @@ if [ ! -x "$HOME/.local/bin/greenclip" ]; then
   fi
 fi
 
+# 3b. The private half (efazati/dots-private), beside this repo. Only a
+# machine with his GitHub key can clone it; anywhere else the public dots
+# still work, with fewer sites in handy and no personal espanso triggers.
+PRIV="$(dirname "$DOTS")/dots-private"
+if [ ! -d "$PRIV/.git" ]; then
+  if git clone -q git@github.com:efazati/dots-private.git "$PRIV" 2>/dev/null; then
+    fixed+=("cloned dots-private")
+  else
+    notes+=("dots-private not cloned (no GitHub key here?): git clone git@github.com:efazati/dots-private.git $PRIV")
+  fi
+fi
+
+# Links into $HOME: "target|source". A real file where a link belongs is
+# left alone and reported, since it may hold the only copy of something
+# (arch's espanso personal.yml was one, before it moved to dots-private).
+links=(
+  "$HOME/.config/espanso/config/default.yml|$DOTS/espanso/config/default.yml"
+  "$HOME/.config/espanso/match/base.yml|$DOTS/espanso/match/base.yml"
+  "$HOME/.config/espanso/match/private.yml|$PRIV/espanso/private.yml"
+  "$HOME/.local/share/dunst-icons|$PRIV/favicons"
+  "$HOME/.config/systemd/user/dots-sync.service|$DOTS/systemd/dots-sync.service"
+  "$HOME/.config/systemd/user/dots-sync.timer|$DOTS/systemd/dots-sync.timer"
+)
+units_changed=
+for l in "${links[@]}"; do
+  t=${l%%|*}; src=${l#*|}
+  [ -e "$src" ] || continue
+  [ "$(readlink -f "$t" 2>/dev/null)" = "$(readlink -f "$src")" ] && continue
+  if [ -e "$t" ] && [ ! -L "$t" ]; then
+    if cmp -s "$t" "$src" 2>/dev/null; then rm -f "$t"
+    else notes+=("${t/#$HOME/\~} is a real file: compare it with $src, then remove it"); continue
+    fi
+  fi
+  mkdir -p "$(dirname "$t")"
+  ln -sfn "$src" "$t" && fixed+=("${t/#$HOME/\~}")
+  case "$t" in *systemd*) units_changed=1 ;; esac
+done
+if [ -n "$units_changed" ]; then
+  systemctl --user daemon-reload && systemctl --user enable --now dots-sync.timer >/dev/null 2>&1
+fi
+
+# 3c. The fonts the configs name: Vazirmatn NL from this repo, Monaco from
+# dots-private (Apple's font, not ours to publish). Linked, so a font
+# updated in a repo is the one in use.
+fdir="$HOME/.local/share/fonts/dots"
+newfont=
+for f in "$DOTS"/fonts/*.ttf "$PRIV"/fonts/*.ttf; do
+  [ -f "$f" ] || continue
+  [ "$(readlink -f "$fdir/$(basename "$f")" 2>/dev/null)" = "$f" ] && continue
+  mkdir -p "$fdir" && ln -sfn "$f" "$fdir/$(basename "$f")" && newfont=1 && fixed+=("font $(basename "$f")")
+done
+[ -n "$newfont" ] && fc-cache -f "$fdir" >/dev/null 2>&1
+
 # 4. packages: named, not installed (that takes a password)
 for d in "${deps[@]}"; do
   read -r cmd p_pac p_apt <<<"$d"

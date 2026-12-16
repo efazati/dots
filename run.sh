@@ -54,7 +54,7 @@ sudo apt install -y \
 sudo chsh efazati -s /bin/zsh
 
 mkdir -p $HOME/.fonts/
-cp ./fonts/monaco.ttf $HOME/.fonts/
+# Monaco is in dots-private (not ours to publish); dots-doctor installs it
 # Vazirmatn NL carries Persian only, no Latin. fontconfig/conf.d/99-persian.conf
 # puts it at the head of every generic family so Persian stops falling on
 # DejaVu's poor Arabic glyphs while Latin keeps coming from DejaVu.

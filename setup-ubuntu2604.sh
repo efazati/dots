@@ -60,7 +60,7 @@ sudo chsh "$USER" -s /bin/zsh
 
 echo "==> Monaco font"
 mkdir -p "$HOME/.fonts"
-cp -f "$DOTS/fonts/monaco.ttf" "$HOME/.fonts/" 2>/dev/null || true
+cp -f "$DOTS/../dots-private/fonts/monaco.ttf" "$HOME/.fonts/" 2>/dev/null || true  # private repo
 fc-cache -f "$HOME/.fonts" >/dev/null 2>&1 || true
 
 echo "==> oh-my-zsh (unattended, keep our .zshrc symlink)"

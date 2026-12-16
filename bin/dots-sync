@@ -1,0 +1,41 @@
+#!/bin/bash
+# dots-sync: keep dots and dots-private the same on every machine.
+#
+# dots-private holds what is edited by hand on any machine (espanso triggers,
+# handy's sites): a change there is committed and pushed from wherever it was
+# made, and pulled everywhere else, every 15 minutes (systemd/dots-sync.timer)
+# and at each i3 start. The public dots is only pulled, and only when its
+# tree is clean: work in progress there is committed by hand, on purpose,
+# since what goes in it is published.
+#
+# A pull that cannot fast-forward (both sides changed) rebases the private
+# repo; if that conflicts it stops and says so, rather than guess.
+DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+PRIV="$(dirname "$DOTS")/dots-private"
+host=$(hostname -s)
+problems=()
+
+if [ -d "$PRIV/.git" ]; then
+  cd "$PRIV"
+  if [ -n "$(git status --porcelain)" ]; then
+    git add -A && git commit -q -m "from $host"
+  fi
+  if ! git pull -q --rebase 2>/dev/null; then
+    git rebase --abort 2>/dev/null
+    problems+=("dots-private: pull conflicts, resolve in $PRIV")
+  elif [ -n "$(git log @{u}.. --oneline 2>/dev/null)" ]; then
+    git push -q 2>/dev/null || problems+=("dots-private: push failed")
+  fi
+fi
+
+cd "$DOTS"
+if [ -z "$(git status --porcelain --untracked-files=no)" ]; then
+  git pull -q --ff-only 2>/dev/null || problems+=("dots: cannot fast-forward (local commits?)")
+fi
+
+if [ ${#problems[@]} -gt 0 ]; then
+  printf '%s\n' "${problems[@]}" >&2
+  [ -n "$DISPLAY" ] && command -v notify-send >/dev/null \
+    && notify-send -a dots "dots-sync" "$(printf '%s\n' "${problems[@]}")"
+  exit 1
+fi

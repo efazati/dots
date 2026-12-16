@@ -52,7 +52,7 @@ rm -rf "$schemas"
 # no line spacing setting; Ptyxis does, matching URxvt.lineSpace.
 DOTS=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$HOME/.fonts" "$HOME/.config/fontconfig/conf.d"
-cp "$DOTS"/fonts/monaco.ttf "$DOTS"/fonts/Vazirmatn-NL-*.ttf "$HOME/.fonts/"
+cp "$DOTS"/fonts/Vazirmatn-NL-*.ttf "$HOME/.fonts/"; cp "$DOTS"/../dots-private/fonts/monaco.ttf "$HOME/.fonts/" 2>/dev/null || true
 ln -sf "$DOTS/fontconfig/conf.d/99-persian.conf" "$HOME/.config/fontconfig/conf.d/"
 fc-cache -f
 gsettings set org.gnome.Ptyxis use-system-font false
