@@ -1,0 +1,131 @@
+#!/bin/bash
+# dots-doctor: make this machine match what the dots expect, at every i3 start.
+#
+# Why it exists: run.sh is run once, on the machine it was written for
+# (Ubuntu, system76). arch got the same configs through the symlinks but
+# none of what they call, and every gap failed quietly: no ~/bin/app, so the
+# app keys did nothing; no arabic_reshaper, so Persian titles came out as
+# loose letters; no greenclip, so the clipboard key opened nothing. Nobody
+# notices a missing dependency until the key is pressed, so this checks them
+# all every time i3 starts (16 Dec 2026).
+#
+# What needs no root it fixes itself: links from ~/bin into the repo, the
+# Python modules (pip --user), greenclip (one static binary). What needs a
+# package manager it does not try to install, since that needs a password:
+# it sends one notification naming the packages and the exact command for
+# this distro, and says the same on stdout when run by hand.
+# Silent when all is well, so it can run at every login.
+
+DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+fixed=() packages=() notes=()
+
+# Ubuntu and Arch spell some packages differently; the first name is the
+# command looked for, the rest the package per package manager.
+#        command      pacman            apt
+deps=(  "rofi         rofi              rofi"
+        "polybar      polybar           polybar"
+        "picom        picom             picom"
+        "dunst        dunst             dunst"
+        "urxvt        rxvt-unicode      rxvt-unicode"
+        "xdotool      xdotool           xdotool"
+        "xprop        xorg-xprop        x11-utils"
+        "xrandr       xorg-xrandr       x11-xserver-utils"
+        "notify-send  libnotify         libnotify-bin"
+        "playerctl    playerctl         playerctl"
+        "jq           jq                jq"
+        "flameshot    flameshot         flameshot"
+        "xautolock    xautolock         xautolock"
+        "pip3         python-pip        python3-pip" )
+
+# fonts the bar, rofi and urxvt name; a missing one draws boxes or, for
+# Persian, letters in the wrong font
+#        family                pacman                 apt
+fonts=( "Noto Sans|noto-fonts|fonts-noto-core"
+        "Noto Naskh Arabic|noto-fonts|fonts-noto-core"
+        "FontAwesome|ttf-font-awesome|fonts-font-awesome"
+        "DejaVu Sans Mono|ttf-dejavu|fonts-dejavu-core"
+        "Symbols Nerd Font|ttf-nerd-fonts-symbols|" )
+
+if command -v pacman >/dev/null; then pm=pacman; col=2; install="sudo pacman -S --needed"
+elif command -v apt-get >/dev/null; then pm=apt; col=3; install="sudo apt install"
+else pm=; fi
+
+have() { command -v "$1" >/dev/null || [ -x "$HOME/.local/bin/$1" ]; }
+
+# 1. ~/bin links. i3 and rofi call ~/bin/<name>; run.sh linked only a few,
+# and only on the machine it ran on. A real file where a link belongs is a
+# copy that drifts from the repo (vlc-overlay did): reported, not replaced.
+mkdir -p "$HOME/bin"
+for f in "$DOTS"/bin/*; do
+  [ -f "$f" ] && [ -x "$f" ] || continue
+  n=$(basename "$f")
+  case "$n" in test_*) continue ;; esac
+  t="$HOME/bin/$n"
+  [ "$(readlink -f "$t" 2>/dev/null)" = "$f" ] && continue
+  if [ -e "$t" ] && [ ! -L "$t" ]; then
+    notes+=("~/bin/$n is a copy, not a link to the repo: diff it, then ln -sf $f $t")
+    continue
+  fi
+  ln -sfn "$f" "$t" && fixed+=("~/bin/$n")
+done
+
+# 2. Python modules for polybar's title (Persian shaping). Arch's pip wants
+# --break-system-packages for a user install; Ubuntu 22.04's pip 22 does not
+# know the option, hence the second try.
+if ! python3 -c "import arabic_reshaper, bidi" 2>/dev/null && have pip3; then
+  pip3 install -q --user --break-system-packages arabic-reshaper python-bidi 2>/dev/null \
+    || pip3 install -q --user arabic-reshaper python-bidi 2>/dev/null
+  python3 -c "import arabic_reshaper, bidi" 2>/dev/null \
+    && fixed+=("arabic-reshaper, python-bidi") \
+    || notes+=("pip3 install --user arabic-reshaper python-bidi failed")
+fi
+
+# 3. greenclip: no distro ships it, upstream publishes one static binary.
+if [ ! -x "$HOME/.local/bin/greenclip" ]; then
+  mkdir -p "$HOME/.local/bin"
+  if curl -fsSL -o "$HOME/.local/bin/greenclip.part" \
+       https://github.com/erebe/greenclip/releases/latest/download/greenclip; then
+    chmod +x "$HOME/.local/bin/greenclip.part"
+    mv "$HOME/.local/bin/greenclip.part" "$HOME/.local/bin/greenclip"
+    fixed+=("greenclip")
+    # i3 starts the daemon only at login; this start is that login
+    [ -n "$DISPLAY" ] && ! pgrep -x greenclip >/dev/null \
+      && (setsid "$HOME/.local/bin/greenclip" daemon >/dev/null 2>&1 &)
+  else
+    rm -f "$HOME/.local/bin/greenclip.part"
+    notes+=("greenclip download failed (offline?)")
+  fi
+fi
+
+# 4. packages: named, not installed (that takes a password)
+for d in "${deps[@]}"; do
+  read -r cmd p_pac p_apt <<<"$d"
+  have "$cmd" && continue
+  case $pm in pacman) packages+=("$p_pac") ;; apt) packages+=("$p_apt") ;; *) packages+=("$cmd") ;; esac
+done
+if command -v fc-list >/dev/null; then
+  for f in "${fonts[@]}"; do
+    IFS='|' read -r fam p_pac p_apt <<<"$f"
+    [ -n "$(fc-list ":family=$fam" 2>/dev/null | head -1)" ] && continue
+    pkg=$([ "$pm" = pacman ] && echo "$p_pac" || echo "$p_apt")
+    if [ -n "$pkg" ]; then packages+=("$pkg")
+    else notes+=("font \"$fam\" missing: from github.com/ryanoasis/nerd-fonts into ~/.local/share/fonts")
+    fi
+  done
+fi
+mapfile -t packages < <(printf '%s\n' "${packages[@]}" | sort -u | sed '/^$/d')
+
+# 5. report
+body=
+[ ${#fixed[@]} -gt 0 ] && body+="Fixed: ${fixed[*]}"$'\n'
+[ ${#packages[@]} -gt 0 ] && body+="Missing packages: $install ${packages[*]}"$'\n'
+for n in "${notes[@]}"; do body+="$n"$'\n'; done
+
+if [ -z "$body" ]; then
+  [ -t 1 ] && echo "dots-doctor: all good"
+  exit 0
+fi
+printf 'dots-doctor (%s)\n%s' "$DOTS" "$body"
+[ -n "$DISPLAY" ] && command -v notify-send >/dev/null \
+  && notify-send -a dots -t 0 "dots-doctor" "$body"
+[ ${#packages[@]} -eq 0 ] && [ ${#notes[@]} -eq 0 ]

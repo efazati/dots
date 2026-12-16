@@ -13,6 +13,12 @@ configuration {
     /* Tab moves between tabs (Apps/Windows, handy's Actions/Web/SSH/Dev);
        it used to complete the row, which nothing here needed */
     kb-row-tab: "";
+    /* rofi 1.7.5+ binds Tab and ISO_Left_Tab to these by default and then
+       refuses kb-mode-next/previous above with an error box instead of the
+       menu (arch, rofi 2.0). 1.7.1 (system76) has no such option: it only
+       warns on stderr and opens normally. */
+    kb-element-next: "";
+    kb-element-prev: "";
     kb-row-up: "Up,Control+p";
     kb-mode-next: "Tab,Shift+Right,Control+Tab";
     kb-mode-previous: "ISO_Left_Tab,Shift+Left,Control+ISO_Left_Tab";

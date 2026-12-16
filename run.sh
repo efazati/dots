@@ -169,3 +169,7 @@ for ed in Code Cursor; do
   ln -sfn "$(realpath vscode/keybindings.json)" "$d/keybindings.json"
 done
 ln -s $(realpath ./gromit-mpx.cfg) ~/.config/gromit-mpx.cfg
+
+# What this script missed or a later change added: dots-doctor checks it
+# at every i3 start, and fixes what needs no root.
+./bin/dots-doctor

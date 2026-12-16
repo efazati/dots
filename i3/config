@@ -140,6 +140,11 @@ exec --no-startup-id "nm-applet &"
 exec --no-startup-id "blueman-applet &"
 # clipboard history: greenclip (xfce4-clipman kept dropping entries)
 exec --no-startup-id ~/.local/bin/greenclip daemon
+# Checks this machine has what the dots call (bin links, greenclip, Persian
+# title modules, packages, fonts), fixes what needs no root and notifies
+# about the rest. Found through the i3 symlink, since the repo is ~/projects/dots
+# on one machine and ~/project/dots on another.
+exec --no-startup-id sh -c '"$(readlink -f ~/.config/i3)/../bin/dots-doctor"'
 exec --no-startup-id "flameshot &"
 # Synergy 3 service is WantedBy=graphical-session.target, which bare i3 never
 # activates — start it explicitly so the KVM comes up at login.
