@@ -50,7 +50,10 @@ deps=(  "rofi         rofi              rofi"
 #        family                pacman                 apt
 fonts=( "Noto Sans|noto-fonts|fonts-noto-core"
         "Noto Naskh Arabic|noto-fonts|fonts-noto-core"
-        "FontAwesome|ttf-font-awesome|fonts-font-awesome"
+        # 4.7 by name: polybar and handy use its code points. Arch's
+        # ttf-font-awesome is 7 under another family name, so there it is
+        # fetched below instead of named as a package that would not help.
+        "FontAwesome||fonts-font-awesome"
         "DejaVu Sans Mono|ttf-dejavu|fonts-dejavu-core"
         "Symbols Nerd Font|ttf-nerd-fonts-symbols|" )
 
@@ -172,12 +175,16 @@ if command -v fc-list >/dev/null; then
     [ -n "$(fc-list ":family=$fam" 2>/dev/null | head -1)" ] && continue
     pkg=$([ "$pm" = pacman ] && echo "$p_pac" || echo "$p_apt")
     if [ -n "$pkg" ]; then packages+=("$pkg")
+    elif [ "$fam" = "FontAwesome" ] && mkdir -p "$fdir" \
+         && curl -fsSL -o "$fdir/fontawesome-webfont.ttf" \
+            https://github.com/FortAwesome/Font-Awesome/raw/v4.7.0/fonts/fontawesome-webfont.ttf; then
+      fc-cache -f "$fdir" >/dev/null 2>&1; fixed+=("FontAwesome 4.7")
     elif [ "$fam" = "Symbols Nerd Font" ] && mkdir -p "$fdir" \
          && curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.tar.xz \
             | tar -xJ -C "$fdir" --wildcards "*.ttf" 2>/dev/null; then
       # no Ubuntu package; upstream's release is two files
       fc-cache -f "$fdir" >/dev/null 2>&1; fixed+=("Symbols Nerd Font")
-    else notes+=("font \"$fam\" missing: from github.com/ryanoasis/nerd-fonts into ~/.local/share/fonts")
+    else notes+=("font \"$fam\" missing and could not be downloaded (offline?)")
     fi
   done
 fi
