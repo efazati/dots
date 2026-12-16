@@ -5,8 +5,20 @@
 # sits plugged in at its charge limit, which polybar shows as discharging.
 # Being on the charger was then indistinguishable from running on battery.
 # It also looks for an adapter named ADP1; here it is AC.
-bat=/sys/class/power_supply/BAT0
-ac=/sys/class/power_supply/AC
+#
+# Found by type, not by name: a desktop (arch) has no BAT0, and the one
+# "Battery" it does have is the mouse (hidpp_battery_0, scope Device). A
+# machine without a battery of its own prints nothing, which hides the
+# module; reading a missing BAT0 gave "?" and a bash error on the bar.
+bat= ac=
+for d in /sys/class/power_supply/*; do
+  [ "$(cat "$d/scope" 2>/dev/null)" = "Device" ] && continue
+  case "$(cat "$d/type" 2>/dev/null)" in
+    Battery) [ -z "$bat" ] && bat=$d ;;
+    Mains)   [ -z "$ac" ] && ac=$d ;;
+  esac
+done
+[ -n "$bat" ] || { echo; exit 0; }
 cap=$(cat $bat/capacity 2>/dev/null || echo "?")
 status=$(cat $bat/status 2>/dev/null)
 online=$(cat $ac/online 2>/dev/null || echo 0)
@@ -36,7 +48,8 @@ elif [ "$online" = "1" ]; then
   # on the charger but not charging (full, or held at the charge limit)
   echo "%{F#A3D977}%{T5}%{T-} ${cap}%%{F-}"
 else
-  if   [ "$cap" -lt 15 ]; then icon=""; color="#F53C3C"
+  if ! [[ "$cap" =~ ^[0-9]+$ ]]; then icon=""; color=""
+  elif [ "$cap" -lt 15 ]; then icon=""; color="#F53C3C"
   elif [ "$cap" -lt 35 ]; then icon=""; color="#FFA900"
   elif [ "$cap" -lt 60 ]; then icon=""; color=""
   elif [ "$cap" -lt 85 ]; then icon=""; color=""
