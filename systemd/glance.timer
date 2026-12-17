@@ -1,0 +1,7 @@
+[Unit]
+Description=glance cache every 3 minutes, so Super+Ctrl+i never waits on the network
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=3min
+[Install]
+WantedBy=timers.target

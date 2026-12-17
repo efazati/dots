@@ -132,6 +132,8 @@ links=(
   "$HOME/.local/share/dunst-icons|$PRIV/favicons"
   "$HOME/.config/systemd/user/dots-sync.service|$DOTS/systemd/dots-sync.service"
   "$HOME/.config/systemd/user/dots-sync.timer|$DOTS/systemd/dots-sync.timer"
+  "$HOME/.config/systemd/user/glance.service|$DOTS/systemd/glance.service"
+  "$HOME/.config/systemd/user/glance.timer|$DOTS/systemd/glance.timer"
 )
 units_changed=
 for l in "${links[@]}"; do
@@ -148,7 +150,7 @@ for l in "${links[@]}"; do
   case "$t" in *systemd*) units_changed=1 ;; esac
 done
 if [ -n "$units_changed" ]; then
-  systemctl --user daemon-reload && systemctl --user enable --now dots-sync.timer >/dev/null 2>&1
+  systemctl --user daemon-reload && systemctl --user enable --now dots-sync.timer glance.timer >/dev/null 2>&1
 fi
 
 # 3c. The fonts the configs name: Vazirmatn NL from this repo, Monaco from

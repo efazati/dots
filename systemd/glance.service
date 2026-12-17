@@ -1,0 +1,6 @@
+[Unit]
+Description=Refresh glance's Jira, GitHub and mail cache (rofi/glance.py)
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=%h/.config/rofi/glance.py --refresh
