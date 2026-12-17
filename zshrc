@@ -44,9 +44,6 @@ fi
 # Description: Builds a custom prompt showing time, path, git branch, kubernetes context, and exit codes
 # Features: Full-width separator line, color-coded elements, kubernetes integration
 # Auto-called by PROMPT variable - no manual usage needed
-# _prompt_link URL TEXT: just TEXT; zshrc.ghostty redefines it as a link.
-_prompt_link() { print -rn -- "$2"; }
-_prompt_branch_url() { :; }
 function build_prompt() {
   local exit_code=$?
   local term_width=${COLUMNS:-$(tput cols)}
@@ -111,10 +108,8 @@ function build_prompt() {
   local sep=$(printf '━%.0s' {1..$separator_len})
 
   # Build the fancy prompt
-  # The path and branch go through _prompt_link, which is plain text here and
-  # a clickable link in Ghostty (zshrc.ghostty): urxvt would print the escape.
-  local prompt_line="${env_badge}%{$fg[cyan]%}[%*]%{$reset_color%} %{$fg[green]%}$(_prompt_link "file://${HOST}${PWD}" "%~")%{$reset_color%}"
-  [[ -n "$branch" ]] && prompt_line="${prompt_line} %{$fg[magenta]%} $(_prompt_link "$(_prompt_branch_url "$branch")" "$branch")%{$reset_color%}"
+  local prompt_line="${env_badge}%{$fg[cyan]%}[%*]%{$reset_color%} %{$fg[green]%}%~%{$reset_color%}"
+  [[ -n "$branch" ]] && prompt_line="${prompt_line} %{$fg[magenta]%} ${branch}%{$reset_color%}"
   prompt_line="${prompt_line} %{$fg[yellow]%}${sep}%{$reset_color%}"
   [[ $exit_code -ne 0 ]] && prompt_line="${prompt_line}${exit_str}"
   [[ -n "$kube_info" ]] && prompt_line="${prompt_line} ${kube_info}"

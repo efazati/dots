@@ -1,26 +1,29 @@
-/* Ghostty's tab bar (libadwaita), in the urxvt palette: black bar, dim
-   tabs, the current one in the prompt badge's blue. */
+/* Ghostty's tab bar (libadwaita), made to sit on the terminal like a
+   browser's: a near-black strip, dim equal-width tabs, and the current
+   tab in the terminal's own black with the prompt-badge blue along its top. */
 tabbar .box {
-  background: #000000;
-  border-bottom: 1px solid #1a1a1a;
+  background: #0d0d0d;
+  border-bottom: none;
   box-shadow: none;
-  padding: 4px 8px;
+  padding: 6px 10px 0 10px;
 }
 tabbar tab {
   background: transparent;
-  color: #7a7a7a;
-  border-radius: 8px;
-  margin: 0 3px;
-  min-height: 30px;
+  color: #6e6e6e;
+  border-radius: 10px 10px 0 0;
+  margin: 0 2px;
+  min-height: 34px;
   font-family: "Monaco";
-  font-size: 12pt;
-  transition: background 120ms, color 120ms;
+  font-size: 13pt;
+  box-shadow: none;
 }
-tabbar tab:hover { background: #141414; color: #d0d0d0; }
+tabbar tab:hover { background: #161616; color: #bdbdbd; }
 tabbar tab:selected, tabbar tab:checked {
-  background: #00afff;
-  color: #000000;
-  font-weight: bold;
+  background: #000000;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 #00afff;
 }
-tabbar tab .tab-close-button { color: inherit; opacity: .6; }
-tabbar .tab-indicator, tabbar tab separator, tabbar separator { opacity: 0; }
+tabbar tab .tab-close-button { color: inherit; opacity: 0; }
+tabbar tab:hover .tab-close-button,
+tabbar tab:selected .tab-close-button { opacity: .5; }
+tabbar tab separator, tabbar separator, tabbar .tab-indicator { opacity: 0; min-width: 0; }

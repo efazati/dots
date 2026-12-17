@@ -51,7 +51,7 @@ keybind = ctrl+shift+left=previous_tab
 keybind = ctrl+shift+up=prompt_surface_title
 # Tab bar drawn in the terminal's own colours, styled by tabs.css
 window-theme = ghostty
-gtk-wide-tabs = false
+gtk-wide-tabs = true
 gtk-toolbar-style = flat
 gtk-custom-css = tabs.css
 
@@ -74,7 +74,8 @@ minimum-contrast = 3
 # --- what the shell integration gives ---
 # Jump between prompts (ctrl+shift+up is taken by tab rename, as in urxvt).
 # ssh-env: TERM=xterm-256color over ssh, as servers do not know xterm-ghostty.
-shell-integration-features = cursor,sudo,title,path,ssh-env
+# no title: oh-my-zsh names the tabs (zshrc.ghostty)
+shell-integration-features = cursor,sudo,no-title,path,ssh-env
 keybind = ctrl+shift+k=jump_to_prompt:-1
 keybind = ctrl+shift+j=jump_to_prompt:1
 # A command that ran 10s or more and finished while you looked elsewhere:
@@ -82,3 +83,8 @@ keybind = ctrl+shift+j=jump_to_prompt:1
 notify-on-command-finish = unfocused
 notify-on-command-finish-after = 10s
 notify-on-command-finish-action = bell,notify
+
+# --- small touches ---
+selection-background = #264f78
+selection-foreground = #ffffff
+unfocused-split-opacity = 0.6

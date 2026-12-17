@@ -36,15 +36,14 @@ y() {
   rm -f -- "$tmp"
 }
 
-# Prompt: the path opens the folder and the branch opens it on GitHub,
-# ctrl+click (OSC 8 links; build_prompt in zshrc calls these). An empty URL
-# leaves the text plain, so a repo with no GitHub remote shows no link.
-_prompt_link() {
-  local e=$'\e'
-  [[ -z $1 ]] && { print -rn -- "$2"; return; }
-  print -rn -- "%{${e}]8;;$1${e}\\%}$2%{${e}]8;;${e}\\%}"
-}
-_prompt_branch_url() {
+# Prompt of its own in Ghostty: Nerd Font icons (built into Ghostty, missing
+# from urxvt's fonts), 24-bit colours (%F{#hex}; Ghostty sets COLORTERM), a
+# faint rule in place of the yellow one, and the branch is a link to GitHub
+# (ctrl+click). urxvt keeps build_prompt from zshrc.
+#
+#  PC  󰉋 ~/project/dots    master ──────────────── ✘ 1  󱃾 dd-prd:ns  18:22
+# ❯
+_gp_branch_url() {
   local url=$(git remote get-url origin 2>/dev/null)
   case $url in
     git@github.com:*)     url="https://github.com/${${url#git@github.com:}%.git}" ;;
@@ -53,3 +52,54 @@ _prompt_branch_url() {
   esac
   print -rn -- "$url/tree/$1"
 }
+_gp_build() {
+  local code=$? e=$'\e'
+  local left="" right="" bg branch url k
+  integer llen=0 rlen=0 fill
+  if [[ -n $PROMPT_ENV ]]; then
+    case ${PROMPT_ENV:l} in
+      prod*|prd|live)    bg="#ff5555" ;;
+      stg*|stag*|uat)    bg="#f1fa8c" ;;
+      dev*|local*|test*) bg="#50fa7b" ;;
+      *)                 bg="#00afff" ;;
+    esac
+    left+="%K{$bg}%F{#000000}%B ${PROMPT_ENV} %b%k%f  "
+    llen+=$(( ${#PROMPT_ENV} + 4 ))
+  fi
+  local p=${(%):-%~}
+  left+="%F{#8be9fd}󰉋 %B%~%b%f"
+  llen+=$(( 2 + ${#p} ))
+  if git rev-parse --is-inside-work-tree &>/dev/null; then
+    branch=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
+    url=$(_gp_branch_url "$branch")
+    [[ -n $url ]] && branch="%{${e}]8;;${url}${e}\\%}${branch}%{${e}]8;;${e}\\%}"
+    left+="   %F{#ff79c6} ${branch}%f"
+    llen+=$(( 5 + ${#${(S)branch//\%\{*\%\}/}} ))
+  fi
+  if (( code )); then
+    right+="%F{#ff5555}✘ ${code}%f   "
+    rlen+=$(( ${#code} + 5 ))
+  fi
+  if (( $+functions[_kube_ps1_prompt_update] )); then
+    _kube_ps1_prompt_update 2>/dev/null
+    if [[ -n $KUBE_PS1_CONTEXT && $KUBE_PS1_CONTEXT != N/A && ${KUBE_PS1_ENABLED:-on} == on ]]; then
+      k="${KUBE_PS1_CONTEXT}:${KUBE_PS1_NAMESPACE}"
+      right+="%F{#6272a4}󱃾 ${k}%f   "
+      rlen+=$(( ${#k} + 5 ))
+    fi
+  fi
+  right+="%F{#6272a4}%D{%H:%M}%f"
+  rlen+=5
+  fill=$(( ${COLUMNS:-80} - llen - rlen - 4 ))
+  (( fill < 1 )) && fill=1
+  print -rn -- "${left}  %F{#2a2a2a}${(pl:$fill::─:)}%f  ${right}"
+}
+PROMPT='
+$(_gp_build)
+%(?.%F{#f1fa8c}.%F{#ff5555})❯%f '
+RPROMPT=''
+
+# Tab titles: just the folder, or the command while one runs (oh-my-zsh
+# sets them; its default user@host:path filled every tab with the same text).
+ZSH_THEME_TERM_TAB_TITLE_IDLE="%1~"
+ZSH_THEME_TERM_TITLE_IDLE="%1~"
