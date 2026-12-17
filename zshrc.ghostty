@@ -146,8 +146,16 @@ _gp_build() {
   (( fill < 1 )) && fill=1
   print -rn -- "${left}  %F{#2a2a2a}${(pl:$fill::─:)}%f  ${right}"
 }
-PROMPT='
-$(_gp_build)
+# A blank line before each prompt keeps commands apart, but not before the
+# first one in a window or after clear: there it only pushed the prompt away
+# from the tab bar.
+_gp_gap=""
+_gp_gap_on()   { _gp_gap=$'\n'; }
+_gp_gap_clear() { [[ $1 == (clear|reset)* ]] && _gp_gap=""; }
+autoload -Uz add-zsh-hook
+add-zsh-hook preexec _gp_gap_on
+add-zsh-hook preexec _gp_gap_clear
+PROMPT='${_gp_gap}$(_gp_build)
 %(?.%F{#f1fa8c}.%F{#ff5555})❯%f '
 RPROMPT=''
 

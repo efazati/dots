@@ -12,8 +12,9 @@ font-feature = -liga
 
 # --- look: URxvt.internalBorder: 16, no scrollbar, black/white ---
 window-padding-x = 16
-window-padding-y = 16
-window-padding-balance = true
+# top small: the tab bar is right above
+window-padding-y = 6,16
+window-padding-balance = false
 window-decoration = none
 background = #000000
 foreground = #ffffff
@@ -51,7 +52,7 @@ keybind = ctrl+shift+left=previous_tab
 keybind = ctrl+shift+up=prompt_surface_title
 # Tab bar drawn in the terminal's own colours, styled by tabs.css
 window-theme = ghostty
-gtk-wide-tabs = true
+gtk-wide-tabs = false
 gtk-toolbar-style = flat
 gtk-custom-css = tabs.css
 
