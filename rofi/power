@@ -1,0 +1,31 @@
+#!/bin/sh
+# Power menu: the bar's power icon and Super+Shift+Escape. One row of five
+# tiles under the icon, each a big glyph with its name and the key that
+# picks it. It replaces polybar's own custom/menu, which unfolded as plain
+# words ("reboot shutdown") across the bar and then asked again with a "!":
+# three clicks to shut down, and no lock, suspend or log out at all.
+# The highlighted tile on open is Lock, so an Enter pressed by mistake costs
+# a password, not the session. Esc or a click outside closes it.
+# Icons are FontAwesome 4.7 (dots-doctor installs it everywhere).
+icon() { printf '<span font="FontAwesome 22" foreground="%s">'"$2"'</span>\n<span size="small">%s  <span foreground="#8B93A1">%s</span></span>' "$1" "$3" "$4"; }
+rows="$(icon '#6CB6FF' '\357\200\243' 'Lock' 'l')|$(icon '#C792EA' '\357\206\206' 'Suspend' 's')|$(icon '#F5A65B' '\357\202\213' 'Log out' 'e')|$(icon '#F0C674' '\357\200\241' 'Reboot' 'r')|$(icon '#EF6B73' '\357\200\221' 'Shut down' 'p')"
+pick=$(printf '%s' "$rows" | rofi -dmenu -sep '|' -eh 2 -markup-rows -format i -selected-row 0 \
+  -no-custom -p power \
+  -kb-custom-1 l -kb-custom-2 s -kb-custom-3 e -kb-custom-4 r -kb-custom-5 p \
+  -theme-str '
+    window { location: north east; anchor: north east; x-offset: -10px; y-offset: 44px; width: 560px; padding: 10px; border-radius: 12px; }
+    mainbox { children: [ listview ]; }
+    listview { columns: 5; lines: 1; spacing: 6px; fixed-columns: true; layout: vertical; }
+    element { orientation: vertical; padding: 12px 4px 10px; border-radius: 10px; children: [ element-text ]; }
+    element-text { horizontal-align: 0.5; vertical-align: 0.5; }
+    element selected.normal { background-color: @bg-sel; }')
+rc=$?
+# Exit 10..14 is a letter key (custom-1..5), 0 is Enter or a click on row $pick.
+case $rc in 1[0-4]) pick=$((rc - 10)) ;; 0) ;; *) exit 0 ;; esac
+case $pick in
+  0) exec "$HOME/bin/lock" ;;
+  1) exec systemctl suspend ;;
+  2) exec i3-msg exit ;;
+  3) exec systemctl reboot ;;
+  4) exec systemctl poweroff ;;
+esac

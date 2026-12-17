@@ -200,6 +200,8 @@ bindsym $mod+Ctrl+0 exec --no-startup-id "gromit-mpx --redo"
 #bindsym $mod+l exec /bin/lock
 bindsym $mod+l exec --no-startup-id ~/bin/lock
 bindsym $mod+$mark+q exec --no-startup-id ~/bin/lock
+# the power menu, the same one as the bar's power icon
+bindsym $mod+Shift+Escape exec --no-startup-id ~/.config/rofi/power
 
 bindsym $mod+t exec firefox --new-tab --url google.com
 
