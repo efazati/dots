@@ -24,7 +24,7 @@ The menu never waits on the network: it draws ~/.cache/glance/feed.json,
 which glance.timer refreshes every 3 minutes, and an open that finds it
 older than a minute refreshes it in the background for the next look.
 """
-import concurrent.futures, datetime, fcntl, html, json, os, shlex, subprocess, sys, time
+import concurrent.futures, datetime, fcntl, html, json, os, re, shlex, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
 DOTS = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -154,47 +154,118 @@ REASON = {"review_requested": ("eye", "purple", "review"), "mention": ("at", "go
           "assign": ("user", "orange", "assigned"), "state_change": ("check", "green", "state")}
 
 
+def line2(*parts):
+    """The row's second line: small and dim, parts already marked up. rofi
+    draws a row of two lines when its markup holds a newline, and a script
+    mode cannot send a raw one (it ends the row), hence the character
+    reference, which Pango reads as one."""
+    return "&#10;" + '<span size="small">' + span("   ·   ", "faint").join(p for p in parts if p) + "</span>"
+
+
+def iso(markup):
+    """Text that may be Persian, kept to its own direction (FSI ... PDI)
+    inside a line that is otherwise English: without it a Persian comment
+    pulled the names and dates beside it into its right-to-left order."""
+    return "\u2068" + markup + "\u2069"
+
+
+def chip(text, colour):
+    return span(esc(text), colour)
+
+
+def small_icon(name, colour):
+    return span(FA[name], colour, font="FontAwesome 8")
+
+
+REVIEW = {"APPROVED": ("check", "green", "approved"), "CHANGES_REQUESTED": ("times", "red", "changes asked"),
+          "REVIEW_REQUIRED": ("eye", "orange", "needs review")}
+CHECKS = {"SUCCESS": ("check", "green", "CI"), "FAILURE": ("times", "red", "CI failed"), "ERROR": ("times", "red", "CI error"),
+          "PENDING": ("circle", "orange", "CI running"), "EXPECTED": ("circle", "orange", "CI waiting")}
+PRIO = {"highest": "red", "high": "red", "critical": "red", "blocker": "red", "low": "faint", "lowest": "faint"}
+
+
+def pr_bits(g):
+    bits = []
+    if g.get("review") in REVIEW:
+        ic, col, word = REVIEW[g["review"]]
+        bits.append(small_icon(ic, col) + " " + chip(word, col))
+    if g.get("checks") in CHECKS:
+        ic, col, word = CHECKS[g["checks"]]
+        bits.append(small_icon(ic, col) + " " + chip(word, col))
+    if g.get("add") or g.get("del"):
+        bits.append(span(f"+{g.get('add', 0)}", "green") + " " + span(f"−{g.get('del', 0)}", "red"))
+    if g.get("comments"):
+        bits.append(small_icon("comment", "dim") + f" {g['comments']}")
+    return bits
+
+
+def oneline(s, n):
+    s = " ".join((s or "").split())
+    return s if len(s) <= n else s[:n].rstrip() + "…"
+
+
 def rows(tab, feed):
     """(markup, info) per row, every Deputy's rows together. info is what
-    Enter needs: deputy, then what `glance show` takes, or a bare URL."""
+    Enter needs: deputy, then what `glance show` takes, or a bare URL. Each
+    row is two lines: what it is, then what is going on with it."""
     many = len(feed.get("deputies", {})) > 1
     out = []
     for dname, f in feed.get("deputies", {}).items():
         tag = span(esc(dname), "cyan", size="small") + "  " if many else ""
         if tab in ("jira", "activity"):
             for t in f.get(tab) or []:
-                st = span(esc(t["status"]), STATUS.get(t.get("category"), "dim"), size="small")
+                st = chip(t["status"], STATUS.get(t.get("category"), "dim"))
+                pr = ""
+                if t.get("prs"):
+                    col = {"OPEN": "blue", "MERGED": "purple", "DECLINED": "red"}.get(t.get("pr_state", ""), "dim")
+                    pr = small_icon("fork", col) + " " + chip(f"{t['prs']} PR {t.get('pr_state', '').lower()}", col)
+                cm = small_icon("comment", "dim") + f" {t['comments']}" if t.get("comments") else ""
                 if tab == "jira":
-                    m = meta(ago(t.get("updated", "")))
                     ic = icon("ticket", "blue")
+                    prio = t.get("priority") or ""
+                    second = line2(st, esc(t.get("type", "")), chip(prio, PRIO.get(prio.lower(), "dim")) if prio else "",
+                                   pr, cm, span(ago(t.get("updated", "")), "dim"))
                 else:
-                    m = meta(first(t.get("by")), ago(t.get("at", "")))
                     ic = icon("history", "cyan")
+                    what = t.get("what", "")
+                    if what.startswith("comment: "):
+                        what = small_icon("comment", "blue") + " " + span(iso(esc(oneline(what[9:], 110))), "fg")
+                    else:
+                        what = span(iso(esc(oneline(what, 110))), "fg")
+                    second = line2(span(esc(first(t.get("by"))), "cyan"), what, st, span(ago(t.get("at", "")), "dim"))
                 key = t.get("at") or t.get("updated") or ""
-                out.append((key, ic + "  " + tag + span(f"<b>{t['key']}</b>", "fg") + "   " + esc(t["title"]) +
-                            "   " + st + "  " + m, json.dumps([dname, "jira", t["key"], t["url"]])))
+                out.append((key, ic + "  " + tag + span(f"<b>{t['key']}</b>", "fg") + "   " + iso(esc(t["title"])) + second,
+                            json.dumps([dname, "jira", t["key"], t["url"]])))
         elif tab == "github":
             for g in f.get("github") or []:
                 where = g["repo"].split("/")[-1] + (f"#{g['number']}" if g.get("number") else "")
                 kind = "pr" if g.get("type", "PullRequest") == "PullRequest" else ("issue" if g.get("type") == "Issue" else "")
                 info = json.dumps([dname, kind, g["url"], g["url"]] if kind else [dname, "url", g["url"], g["url"]])
+                who = span(esc(g.get("author", "")), "dim")
                 if g["kind"] == "notif":
                     ic, col, why = REASON.get(g["reason"], ("bell", "blue", g["reason"].replace("_", " ")))
                     title = f"<b>{esc(g['title'])}</b>" if g.get("unread") else esc(g["title"])
-                    line = icon(ic, col if g.get("unread") else "faint") + "  " + tag + title + "   " + meta(why, where, ago(g["updated"]))
+                    first_line = icon(ic, col if g.get("unread") else "faint") + "  " + tag + title
+                    role = chip(why, col)
                 elif g["kind"] == "review":
-                    line = icon("eye", "purple") + "  " + tag + esc(g["title"]) + "   " + meta("review for " + g.get("author", ""), where, ago(g["updated"]))
+                    first_line = icon("eye", "purple") + "  " + tag + esc(g["title"])
+                    role = chip("review asked", "purple")
                 else:
-                    line = icon("fork", "faint" if g.get("draft") else "green") + "  " + tag + esc(g["title"]) + "   " + meta("draft" if g.get("draft") else "my PR", where, ago(g["updated"]))
-                # notifications keep GitHub's order, above the PR lists
-                out.append(("", line, info))
+                    first_line = icon("fork", "faint" if g.get("draft") else "green") + "  " + tag + esc(g["title"])
+                    role = chip("draft" if g.get("draft") else "mine", "faint" if g.get("draft") else "green")
+                second = line2(span(esc(where), "fg"), role, who if g["kind"] != "mine" and g.get("author") else "",
+                               *pr_bits(g), span(ago(g["updated"]), "dim"))
+                out.append(("", first_line + second, info))
         elif tab == "mail":
             for m in f.get("mail") or []:
                 who = esc(m["from"])
-                line = (icon("envelope" if m.get("unread") else "envelope-o", "gold" if m.get("unread") else "faint") + "  " + tag +
-                        (span(f"<b>{who}</b>", "fg") if m.get("unread") else span(who, "dim")) + "   " + esc(m["subject"]) +
-                        "   " + meta(m["account"], ago(m["date"])))
-                out.append((m["date"], line, json.dumps([dname, "mail", m["account"], m["id"], m["url"]])))
+                unread = m.get("unread")
+                first_line = (icon("envelope" if unread else "envelope-o", "gold" if unread else "faint") + "  " + tag +
+                              (span(f"<b>{who}</b>", "fg") if unread else span(who, "dim")) + "   " +
+                              (f"<b>{esc(m['subject'])}</b>" if unread else esc(m["subject"])))
+                second = line2(span(iso(esc(oneline(m.get("snippet", ""), 120))), "dim"), chip(m["account"], "cyan"),
+                               span(ago(m["date"]), "dim"))
+                out.append((m["date"], first_line + second, json.dumps([dname, "mail", m["account"], m["id"], m["url"]])))
     if tab != "github":
         out.sort(key=lambda r: r[0], reverse=True)
     return [(line, info) for _, line, info in out]
@@ -272,6 +343,131 @@ def dmenu(rows_, prompt, message="", width="900px", lines=None, filter_=None, ma
     return int(out) if out.lstrip("-").isdigit() else None
 
 
+TONE = {"good": "green", "bad": "red", "busy": "orange", "quiet": "dim", "": "fg"}
+CHECK = {"fail": ("times", "red"), "running": ("circle", "orange"), "pass": ("check", "green"), "skipped": ("circle-o", "faint")}
+
+
+def md(text, max_lines=10, max_chars=700):
+    """Markdown as Pango markup, for reading in rofi's message box: headings
+    and bold stand out, lists get bullets, code is monospace, a link shows its
+    words and a bare URL its tail. Past max_lines, or max_chars of text (a
+    line wraps, so lines alone let one long paragraph fill the screen), it
+    stops with a mark; the rest is one "Open in the browser" away."""
+    out, n, fence, used = [], 0, False, 0
+    for raw in (text or "").splitlines():
+        line = raw.rstrip()
+        if line.strip().startswith("```"):
+            fence = not fence
+            continue
+        if not line.strip():
+            if out and out[-1] != "":
+                out.append("")
+            continue
+        if re.fullmatch(r"\s*(-{3,}|\*{3,}|_{3,})\s*", line):
+            continue
+        if n >= max_lines or used >= max_chars:
+            out.append(span("…", "dim"))
+            break
+        n += 1
+        if used + len(line) > max_chars:
+            line = line[:max(40, max_chars - used)].rstrip() + " …"
+        used += len(line)
+        if fence:
+            out.append(span(f"<tt>{esc(line)}</tt>", "dim"))
+            continue
+        h = re.match(r"^(#{1,6})\s+(.*)", line)
+        body = esc(h.group(2) if h else line)
+        # links before anything else marks them up, so their URL is gone
+        # before the bare-URL rule looks
+        links = []
+
+        def keep(m):
+            links.append(span(f"<u>{m.group(1)}</u>", "blue"))
+            return f"\x00{len(links) - 1}\x00"
+        body = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", keep, body)
+        body = re.sub(r"https?://(?:www\.)?([^\s<\x00]+)", lambda m: keep_url(links, m.group(1)), body)
+        body = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", body)
+        body = re.sub(r"`([^`]+)`", lambda m: span(f"<tt>{m.group(1)}</tt>", "gold"), body)
+        body = re.sub(r"\x00(\d+)\x00", lambda m: links[int(m.group(1))], body)
+        if h:
+            out.append(span(f"<b>{body}</b>", "gold"))
+            continue
+        b = re.match(r"^(\s*)([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?(.*)", body)
+        if b:
+            pad = "    " * (len(b.group(1)) // 2)
+            box = b.group(3)
+            if box:
+                mark = "☑" if box.strip()[1] in "xX" else "☐"
+            else:
+                mark = b.group(2) if b.group(2)[0].isdigit() else "•"
+            out.append(f"{pad}  {span(mark, 'cyan')} {b.group(4)}")
+            continue
+        if body.startswith("&gt;"):
+            out.append(span("▎ ", "faint") + span(body.removeprefix("&gt;").strip(), "dim"))
+            continue
+        out.append(body)
+    while out and out[-1] == "":
+        out.pop()
+    return "\n".join(out)
+
+
+def keep_url(links, rest):
+    links.append(span(short_url(rest), "blue"))
+    return f"\x00{len(links) - 1}\x00"
+
+
+def short_url(rest):
+    """github.com/donedeploy/EasyEnv/pull/4911 -> EasyEnv#4911, a Jira
+    address its key; others keep their host and the end of the path."""
+    m = re.match(r"github\.com/[^/]+/([^/]+)/(?:pull|issues)/(\d+)", rest)
+    if m:
+        return f"{m.group(1)}#{m.group(2)}"
+    m = re.match(r"[^/]+\.atlassian\.net/browse/([A-Z][A-Z0-9]+-\d+)", rest)
+    if m:
+        return m.group(1)
+    host, _, path = rest.partition("/")
+    tail = path.rstrip("/").split("/")[-1] if path else ""
+    return host + ("/…/" + tail[:24] if tail else "")
+
+
+def render_detail(det):
+    """The top of the detail window: the title, the fields as a strip of
+    label and value, CI, linked PRs, the text, and the last comments."""
+    parts = []
+    key = span(f"<b>{esc(det.get('key'))}</b>   ", "gold") if det.get("key") else ""
+    parts.append(f'<span size="x-large">{key}<b>{esc(det.get("title"))}</b></span>')
+    fields = [span(esc(f["label"]), "faint", size="small") + "  " + span(esc(f["value"]), TONE.get(f.get("tone", ""), "fg"))
+              for f in det.get("fields", []) if f.get("value")]
+    for i in range(0, len(fields), 4):
+        parts.append("        ".join(fields[i:i + 4]))
+    checks = det.get("checks") or []
+    if checks:
+        cnt = {k: sum(1 for c in checks if c["state"] == k) for k in CHECK}
+        line = span("CI", "faint", size="small") + "   " + "     ".join(
+            span(FA[CHECK[k][0]], CHECK[k][1], font="FontAwesome 9") + f" {cnt[k]} {k}"
+            for k in ("pass", "fail", "running") if cnt[k])
+        failed = [c["name"] for c in checks if c["state"] == "fail"]
+        if failed:
+            line += "      " + span(esc(", ".join(failed[:4])), "red")
+        parts.append(line)
+    for l in det.get("links") or []:
+        col = {"open": "blue", "merged": "purple", "declined": "red"}.get(l.get("state", ""), "dim")
+        parts.append(span(FA["fork"], col, font="FontAwesome 9") + "  " + span(esc(l.get("state", "")), col) + "   " +
+                     esc(l["title"]) + "   " + span(short_url(l["url"].split("://", 1)[-1]), "blue"))
+    body = md(det.get("body", ""))
+    if body:
+        parts += ["", body]
+    comments = det.get("comments") or []
+    if comments:
+        comments = comments[-2:]
+        parts += ["", span(f"<b>Comments</b>   the last {len(comments)}", "faint")]
+        for c in comments:
+            parts.append(span(FA["comment"], "blue", font="FontAwesome 9") + "  " + span(f"<b>{esc(c['author'])}</b>", "cyan") +
+                         "   " + span(ago(c.get("at", "")), "dim", size="small"))
+            parts.append(md(c.get("body", ""), max_lines=3, max_chars=260))
+    return "\n".join(parts)
+
+
 def detail(info):
     """The second step: what the row is, and what to do with it."""
     dname, kind, *rest = info
@@ -288,22 +484,12 @@ def detail(info):
         notify(f"{dname} could not open it: {e}", urgent=True)
         browse(url, kind == "mail")
         return
-    # a window, not a page: what fits beside the choices, the rest is one
-    # "Open in the browser" away
-    lines = [l for l in det.get("body", "").strip().splitlines()]
-    body = "\n".join(lines[:12])
-    if len(body) > 900:
-        body = body[:900]
-    if len(lines) > 12 or len(body) == 900:
-        body += " …"
-    msg = (f'<span size="large"><b>{esc(det.get("title"))}</b></span>\n' +
-           "\n".join(span(esc(f), "dim") for f in det.get("facts", [])) +
-           ("\n\n" + esc(body) if body else ""))
+    msg = render_detail(det)
     sugg = det.get("suggest", [])
     choices = [icon("globe", "blue") + "   Open in the browser"]
     choices += [icon("send", "gold") + f"   {esc(s['label'])}  " + span("→ a session", "dim", size="small") for s in sugg]
     choices += [icon("pencil", "green") + "   Something else…  " + span("→ a session, in my words", "dim", size="small")]
-    pick = dmenu(choices, dname, message=msg, width="1000px", lines=len(choices))
+    pick = dmenu(choices, dname, message=msg, width="1100px", lines=len(choices))
     if pick is None:
         return
     if pick == 0:
@@ -350,8 +536,8 @@ def act(info_json):
 # -------------------------------------------------------------------- open
 THEME = """
 window { width: 1100px; y-offset: -40px; }
-listview { lines: 14; }
-element { padding: 7px 10px; children: [ element-text ]; }
+listview { lines: 8; spacing: 6px; }
+element { padding: 8px 12px; children: [ element-text ]; }
 element-text { font: "Noto Sans 11"; }
 button { font: "FontAwesome 10"; }
 textbox { font: "Noto Sans 9"; }
