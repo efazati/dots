@@ -1,0 +1,26 @@
+/* Ghostty's tab bar (libadwaita), in the urxvt palette: black bar, dim
+   tabs, the current one in the prompt badge's blue. */
+tabbar .box {
+  background: #000000;
+  border-bottom: 1px solid #1a1a1a;
+  box-shadow: none;
+  padding: 4px 8px;
+}
+tabbar tab {
+  background: transparent;
+  color: #7a7a7a;
+  border-radius: 8px;
+  margin: 0 3px;
+  min-height: 30px;
+  font-family: "Monaco";
+  font-size: 12pt;
+  transition: background 120ms, color 120ms;
+}
+tabbar tab:hover { background: #141414; color: #d0d0d0; }
+tabbar tab:selected, tabbar tab:checked {
+  background: #00afff;
+  color: #000000;
+  font-weight: bold;
+}
+tabbar tab .tab-close-button { color: inherit; opacity: .6; }
+tabbar .tab-indicator, tabbar tab separator, tabbar separator { opacity: 0; }

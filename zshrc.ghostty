@@ -35,3 +35,21 @@ y() {
   [[ -n $cwd && $cwd != $PWD ]] && builtin cd -- "$cwd"
   rm -f -- "$tmp"
 }
+
+# Prompt: the path opens the folder and the branch opens it on GitHub,
+# ctrl+click (OSC 8 links; build_prompt in zshrc calls these). An empty URL
+# leaves the text plain, so a repo with no GitHub remote shows no link.
+_prompt_link() {
+  local e=$'\e'
+  [[ -z $1 ]] && { print -rn -- "$2"; return; }
+  print -rn -- "%{${e}]8;;$1${e}\\%}$2%{${e}]8;;${e}\\%}"
+}
+_prompt_branch_url() {
+  local url=$(git remote get-url origin 2>/dev/null)
+  case $url in
+    git@github.com:*)     url="https://github.com/${${url#git@github.com:}%.git}" ;;
+    https://github.com/*) url="${url%.git}" ;;
+    *) return ;;
+  esac
+  print -rn -- "$url/tree/$1"
+}
