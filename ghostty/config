@@ -74,6 +74,11 @@ minimum-contrast = 3
 # --- what the shell integration gives ---
 # Jump between prompts (ctrl+shift+up is taken by tab rename, as in urxvt).
 # ssh-env: TERM=xterm-256color over ssh, as servers do not know xterm-ghostty.
+# The shell runs under bin/bidi-pty, which turns Persian lines the right way
+# round (Ghostty has no BiDi); plain zsh where the dots have no bidi-pty.
+# shell-integration has to be named, as Ghostty would not guess zsh behind it.
+command = /bin/sh -c 'b="$HOME/bin/bidi-pty"; [ -x "$b" ] && exec "$b" zsh; exec zsh'
+shell-integration = zsh
 # no title: oh-my-zsh names the tabs (zshrc.ghostty)
 shell-integration-features = cursor,sudo,no-title,path,ssh-env
 keybind = ctrl+shift+k=jump_to_prompt:-1

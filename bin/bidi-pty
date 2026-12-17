@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""bidi-pty: Persian and Arabic shown right to left in a terminal that has no
+BiDi of its own (Ghostty), the way urxvt's bidi extension does it.
+
+It runs the shell on a pseudo-terminal of its own and passes everything
+through, except a finished line of output that holds right-to-left text: that
+one is reordered and its letters joined by libfribidi (log2vis) before the
+terminal sees it, with its colours and links kept on the right letters.
+
+What it leaves alone, as urxvt's extension does too:
+  - full-screen programs (vim, less, htop: the alternate screen)
+  - lines drawn with cursor movement (zle's own line as you type)
+  - output that has no right-to-left letter at all, which is copied as is
+
+Usage: bidi-pty [command...]   (default: $SHELL). Anything it cannot set up,
+no libfribidi say, and it runs the command directly rather than fail.
+"""
+import codecs
+import ctypes
+import errno
+import fcntl
+import os
+import pty
+import re
+import select
+import signal
+import struct
+import sys
+import termios
+import time
+import tty
+
+CMD = sys.argv[1:] or [os.environ.get("SHELL") or "/bin/zsh"]
+
+
+def run_plain():
+    os.execvp(CMD[0], CMD)
+
+
+try:
+    FB = ctypes.CDLL("libfribidi.so.0")
+    FB.fribidi_log2vis.restype = ctypes.c_int8
+    FB.fribidi_log2vis.argtypes = [
+        ctypes.POINTER(ctypes.c_uint32), ctypes.c_int, ctypes.POINTER(ctypes.c_uint32),
+        ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int8),
+    ]
+except (OSError, AttributeError):
+    run_plain()
+if not (sys.stdin.isatty() and sys.stdout.isatty()):
+    run_plain()
+
+FRIBIDI_PAR_ON = 0x40   # the first strong letter decides
+FRIBIDI_PAR_LTR = 0x110
+# A line is read right to left only when it starts with a Persian letter.
+# One that starts with anything else is laid out left to right with its
+# Persian runs turned: bat's "  1 │ سلام", a table or a log line keep their
+# columns where they are instead of being mirrored whole.
+
+RTL = re.compile("[֐-ࣿיִ-﷿ﹰ-﻿]")
+# bytes that can start such a letter in UTF-8: the cheap test on every read
+RTL_BYTES = re.compile(rb"[\xd6-\xdf]|\xe0[\xa0-\xa3]|\xef[\xac-\xbb]")
+SEQ = re.compile(r"\x1b\[[0-9;:]*m|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+ANY_ESC_OR_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+ALT_ON = re.compile(rb"\x1b\[\?(?:1049|1047|47)h")
+ALT_OFF = re.compile(rb"\x1b\[\?(?:1049|1047|47)l")
+HOLD = 0.04  # a part line with RTL in it waits this long for the rest
+
+
+def visual(line):
+    """One line of output (no newline) in display order, or None to leave it."""
+    if not RTL.search(line):
+        return None
+    if ANY_ESC_OR_CTRL.search(SEQ.sub("", line).replace("\t", " ")):
+        return None  # cursor movement or other control: not ours to touch
+    chars, states, state, linked = [], [], "", False
+    pos = 0
+    for m in SEQ.finditer(line):
+        for ch in line[pos:m.start()]:
+            chars.append(ch)
+            states.append(state)
+        seq = m.group(0)
+        if seq in ("\x1b[m", "\x1b[0m"):
+            # a reset ends the colours; an open link stays open
+            state = "".join(s.group(0) for s in SEQ.finditer(state) if s.group(0).startswith("\x1b]"))
+        else:
+            state += seq
+        linked = linked or seq.startswith("\x1b]")
+        pos = m.end()
+    for ch in line[pos:]:
+        chars.append(ch)
+        states.append(state)
+    n = len(chars)
+    if not n:
+        return None
+    src = (ctypes.c_uint32 * n)(*[ord(c) for c in chars])
+    vis = (ctypes.c_uint32 * n)()
+    v2l = (ctypes.c_int * n)()
+    first = "".join(chars).lstrip()[:1]
+    base = ctypes.c_uint32(FRIBIDI_PAR_ON if first and RTL.match(first) else FRIBIDI_PAR_LTR)
+    if not FB.fribidi_log2vis(src, n, ctypes.byref(base), vis, None, v2l, None):
+        return None
+    reset = "\x1b[0m" + ("\x1b]8;;\x1b\\" if linked else "")
+    out, prev = [], None
+    for v in range(n):
+        st = states[v2l[v]]
+        if st != prev:
+            out.append(reset + st)
+            prev = st
+        c = vis[v]
+        if c not in (0x200b, 0xfeff):  # fribidi fills a joined lam-alef with these
+            out.append(chr(c))
+    if prev is not None:
+        out.append(reset + state)  # what was set at the end carries on, as it would
+    return "".join(out)
+
+
+def main():
+    pid, master = pty.fork()
+    if pid == 0:
+        try:
+            os.execvp(CMD[0], CMD)
+        finally:
+            os._exit(127)
+
+    def resize(*_):
+        try:
+            ws = fcntl.ioctl(0, termios.TIOCGWINSZ, b"\0" * 8)
+            fcntl.ioctl(master, termios.TIOCSWINSZ, ws)
+        except OSError:
+            pass
+
+    resize()
+    signal.signal(signal.SIGWINCH, resize)
+    saved = termios.tcgetattr(0)
+    tty.setraw(0)
+    dec = codecs.getincrementaldecoder("utf-8")("surrogateescape")
+    pending = ""  # a part line held back because it has RTL in it
+    deadline = None
+    alt = False
+
+    def out(s):
+        b = s.encode("utf-8", "surrogateescape") if isinstance(s, str) else s
+        while b:
+            try:
+                b = b[os.write(1, b):]
+            except InterruptedError:
+                continue
+
+    def flush_pending():
+        nonlocal pending, deadline
+        if pending:
+            out(pending)
+        pending, deadline = "", None
+
+    try:
+        while True:
+            timeout = None if deadline is None else max(0.0, deadline - time.monotonic())
+            try:
+                r, _, _ = select.select([0, master], [], [], timeout)
+            except InterruptedError:
+                continue
+            if not r and deadline is not None:
+                flush_pending()
+                continue
+            if 0 in r:
+                try:
+                    data = os.read(0, 65536)
+                except OSError:
+                    data = b""
+                if data:
+                    os.write(master, data)
+            if master in r:
+                try:
+                    data = os.read(master, 65536)
+                except OSError as e:
+                    if e.errno == errno.EIO:
+                        break
+                    raise
+                if not data:
+                    break
+                ons, offs = list(ALT_ON.finditer(data)), list(ALT_OFF.finditer(data))
+                if alt or ons or offs:
+                    flush_pending()
+                    text = dec.decode(data)
+                    out(text)
+                    if ons or offs:
+                        last_on = ons[-1].start() if ons else -1
+                        last_off = offs[-1].start() if offs else -1
+                        alt = last_on > last_off
+                    continue
+                if not pending and not RTL_BYTES.search(data):
+                    out(dec.decode(data))
+                    continue
+                text = pending + dec.decode(data)
+                pending, deadline = "", None
+                lines = text.split("\n")
+                done = []
+                for ln in lines[:-1]:
+                    cr = ln.endswith("\r")
+                    body = ln[:-1] if cr else ln
+                    v = visual(body)
+                    done.append((v if v is not None else body) + ("\r" if cr else "") + "\n")
+                out("".join(done))
+                tail = lines[-1]
+                if tail and RTL.search(tail):
+                    pending, deadline = tail, time.monotonic() + HOLD
+                else:
+                    out(tail)
+    finally:
+        flush_pending()
+        termios.tcsetattr(0, termios.TCSAFLUSH, saved)
+    _, status = os.waitpid(pid, 0)
+    sys.exit(os.waitstatus_to_exitcode(status) if hasattr(os, "waitstatus_to_exitcode") else 0)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        # never leave someone without a shell: run it the plain way
+        run_plain()

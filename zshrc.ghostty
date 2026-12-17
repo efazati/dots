@@ -1,6 +1,8 @@
 # Only in Ghostty: the things urxvt could not draw (pictures, file icons,
-# clickable folders). Sourced from zshrc when TERM_PROGRAM is ghostty, so
-# urxvt and ssh shells stay exactly as they were. Each piece checks its tool
+# clickable folders). Sourced from zshrc when TERM_PROGRAM is ghostty, or
+# LC_TERMINAL is: that one ssh carries along (SendEnv/AcceptEnv LC_*), so a
+# machine with these dots draws this prompt over ssh from Ghostty too, with
+# its own name in the badge. urxvt shells stay exactly as they were. Each piece checks its tool
 # is there, because this file travels to every machine the dots go to.
 #
 # Clicks: ctrl+click a folder (in the prompt or in ls) to cd into it, the
@@ -9,15 +11,7 @@
 # bin/term-link, the folder opener, types the command into the Ghostty that
 # has focus. The cluster links point at two marker folders it recognises.
 mkdir -p ~/.cache/term-link/kube-context ~/.cache/term-link/kube-namespace
-
-# A short hello on a fresh window, picture and all. Not in nested shells
-# (SHLVL > 1) or inside tmux, where it would only be noise.
-if (( $+commands[fastfetch] )) && [[ $SHLVL -le 1 && -z $TMUX ]]; then
-  _ff_logo=(--logo-type small)
-  [[ -f ~/Pictures/bg.jpg ]] && _ff_logo=(--logo ~/Pictures/bg.jpg --logo-type kitty --logo-width 18 --logo-height 8)
-  fastfetch $_ff_logo --structure Title:OS:Uptime:CPU:Memory
-  unset _ff_logo
-fi
+export LC_TERMINAL=ghostty
 
 # OSC 8 link around prompt text; the %{ %} keep the escapes out of the width.
 # BEL ends it, not ESC \: a backslash in a prompt is one more thing to escape.
@@ -104,16 +98,26 @@ _gp_build() {
   local code=$?
   local left="" right="" bg branch url
   integer llen=0 rlen=0 fill
-  if [[ -n $PROMPT_ENV ]]; then
-    case ${PROMPT_ENV:l} in
+  # The badge names the machine: PROMPT_ENV (~/.zshrc.personal) or the
+  # host name. prod/stage/dev keep their warning colours; PC, this desk, is
+  # the blue; any other machine gets a colour of its own from its name, the
+  # same every time, so deputy over ssh never looks like home.
+  local name=${PROMPT_ENV:-${HOST%%.*}}
+  if [[ -n $name ]]; then
+    case ${name:l} in
       prod*|prd|live)    bg="#ff5555" ;;
       stg*|stag*|uat)    bg="#f1fa8c" ;;
       dev*|local*|test*) bg="#50fa7b" ;;
-      *)                 bg="#00afff" ;;
+      pc)                bg="#00afff" ;;
+      *) local -a hues=("#ffb86c" "#bd93f9" "#50e3c2" "#f78c6c" "#a3be8c")
+         integer h=0 c
+         local ch
+         for (( c = 1; c <= ${#name}; c++ )); do ch=${name[c]}; (( h = (h * 31 + #ch) % 9973 )); done
+         bg=${hues[h % ${#hues} + 1]} ;;
     esac
     # a pill: rounded caps either side, a computer icon, the name in bold
-    left+="%F{$bg}%K{$bg}%F{#0a0a0a}󰌢  %B${PROMPT_ENV}%b%k%F{$bg}%f   "
-    llen+=$(( ${#PROMPT_ENV} + 8 ))
+    left+="%F{$bg}%K{$bg}%F{#0a0a0a}󰌢  %B${name}%b%k%F{$bg}%f   "
+    llen+=$(( ${#name} + 8 ))
   fi
   _gp_path >/dev/null   # for _gp_plain; the $(...) below runs in a subshell
   left+="%F{#8be9fd}%B$(_gp_path)%b%f"
@@ -132,8 +136,8 @@ _gp_build() {
   if (( $+functions[_kube_ps1_prompt_update] )); then
     _kube_ps1_prompt_update 2>/dev/null
     if [[ -n $KUBE_PS1_CONTEXT && $KUBE_PS1_CONTEXT != N/A && ${KUBE_PS1_ENABLED:-on} == on ]]; then
-      right+="%F{#bd93f9}$(_gp_link "file://$HOME/.cache/term-link/kube-context" "󱃾 ${KUBE_PS1_CONTEXT}")%f%F{#5a5a5a}:%f%F{#9a8fc8}$(_gp_link "file://$HOME/.cache/term-link/kube-namespace" "${KUBE_PS1_NAMESPACE}")%f   "
-      rlen+=$(( ${#KUBE_PS1_CONTEXT} + ${#KUBE_PS1_NAMESPACE} + 6 ))
+      right+="%F{#bd93f9}$(_gp_link "file://$HOME/.cache/term-link/kube-context" "󱃾 ${KUBE_PS1_CONTEXT}")%f%F{#5a5a5a} · %f%F{#9a8fc8}$(_gp_link "file://$HOME/.cache/term-link/kube-namespace" "${KUBE_PS1_NAMESPACE}")%f   "
+      rlen+=$(( ${#KUBE_PS1_CONTEXT} + ${#KUBE_PS1_NAMESPACE} + 8 ))
     fi
   fi
   right+="%F{#6e6e6e}%D{%H:%M}%f"
@@ -152,28 +156,6 @@ RPROMPT=''
 ZSH_THEME_TERM_TAB_TITLE_IDLE="%1~"
 ZSH_THEME_TERM_TITLE_IDLE="%1~"
 
-# Persian: Ghostty, like every terminal here but urxvt with its bidi
-# extension, draws text in the order it is stored, so Persian comes out
-# reversed and its letters unjoined. fribidi puts it right: fa is that as a
-# filter (cmd | fa), and cat runs it by itself on a file with Persian in it.
-# unalias first and "function cat": zsh expands aliases while it reads a
-# block, so a cat() inside the if would have defined bat().
-unalias cat 2>/dev/null
-if (( $+commands[fribidi] )); then
-  fa() { fribidi --nopad --nobreak "$@"; }
-  function cat {
-    local f rtl=0
-    if [[ -t 1 ]]; then
-      for f; do
-        [[ -f $f ]] && LC_ALL=C.UTF-8 grep -qP '[\x{0600}-\x{06FF}]' -- "$f" && rtl=1
-      done
-    fi
-    if (( rtl )); then
-      for f; do fribidi --nopad --nobreak < "$f"; done | bat --style=plain --paging=never
-    else
-      bat "$@"
-    fi
-  }
-else
-  alias cat=bat
-fi
+# Persian is put right by bin/bidi-pty, which Ghostty runs the shell under
+# (ghostty/config: command). Nothing to do here: a cat that reordered as
+# well would have it reordered twice.

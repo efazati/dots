@@ -1,26 +1,36 @@
 #!/bin/sh
-echo "$@" >> /tmp/xvfb/link.log
-# Handler for the term:// links Ghostty shows (zshrc.ghostty): it types the
-# command into the terminal the link was clicked in.
-#   term://cd/<percent-encoded path>   cd there
-#   term://kube/context                kubectx picker
-#   term://kube/namespace              kubens picker
-# Only into a focused Ghostty: a term:// link clicked anywhere else, a web
-# page say, does nothing. What was already typed at the prompt is kept:
-# Esc q (zsh push-line) sets it aside and it comes back after the command.
-url=$1
-case $(xdotool getactivewindow getwindowclassname 2>/dev/null) in
-  *ghostty*) ;;
-  *) exit 0 ;;
+# The folder opener (xdg default for inode/directory). Ghostty opens only
+# links it knows (file://, http...), so the clickable folders in its prompt
+# and in ls (zshrc.ghostty) are plain file:// links, and this decides what a
+# click means:
+#   from a focused Ghostty: type cd /the/full/path into it (what was already
+#     typed at the prompt is kept: Esc q, zsh push-line, brings it back after)
+#   ~/.cache/term-link/kube-context, kube-namespace: marker folders the
+#     prompt links its cluster and namespace to; type kubectx / kubens
+#   from anything else (a browser's "show in folder"): Thunar, as before
+#     the default was nnn, a terminal app that opened nowhere
+p=$1
+case $p in
+  file://*) p=$(printf '%s' "${p#file://}" | sed 's|^[^/]*||' | python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()), end="")') ;;
 esac
-case $url in
-  term://cd/*)
-    p=$(printf '%s' "${url#term://cd}" | python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()), end="")')
-    [ -d "$p" ] || exit 0
-    cmd=" cd -- '$(printf '%s' "$p" | sed "s/'/'\\\\''/g")'" ;;
-  term://kube/context)   cmd=" kubectx" ;;
-  term://kube/namespace) cmd=" kubens" ;;
-  *) exit 0 ;;
+p=${p%/}
+[ -n "$p" ] || p=/
+win=$(xdotool getactivewindow getwindowclassname 2>/dev/null)
+# one line per click, to see what a click that did nothing actually sent
+printf '%s %s %s\n' "$(date '+%F %T')" "$win" "$p" >> "$HOME/.cache/term-link/log" 2>/dev/null
+case $win in
+  *ghostty*) ;;
+  *) exec thunar "$p" ;;
+esac
+case $p in
+  "$HOME/.cache/term-link/kube-context")   cmd=" kubectx" ;;
+  "$HOME/.cache/term-link/kube-namespace") cmd=" kubens" ;;
+  *) [ -d "$p" ] || exit 0
+     # quoted only when the path needs it
+     case $p in
+       *[!A-Za-z0-9_./+@%=,:-]*) cmd=" cd '$(printf '%s' "$p" | sed "s/'/'\\\\''/g")'" ;;
+       *) cmd=" cd $p" ;;
+     esac ;;
 esac
 sleep 0.1
 xdotool key --clearmodifiers Escape q

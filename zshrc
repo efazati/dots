@@ -605,8 +605,12 @@ screencast () {
 }
 
 
-# Ghostty-only extras (pictures, icons); see zshrc.ghostty
-[[ $TERM_PROGRAM == ghostty && -f ~/project/dots/zshrc.ghostty ]] && source ~/project/dots/zshrc.ghostty
+# Ghostty-only extras (pictures, icons, its own prompt); see zshrc.ghostty.
+# Found next to this file, wherever the dots are cloned (~/project/dots here,
+# ~/projects/dots on deputy).
+_dots=${${(%):-%x}:A:h}
+[[ ( $TERM_PROGRAM == ghostty || $LC_TERMINAL == ghostty ) && -f $_dots/zshrc.ghostty ]] && source $_dots/zshrc.ghostty
+unset _dots
 # Check if .zshrc.personal exists and source it
 if [[ -f ~/.zshrc.personal ]]; then
     source ~/.zshrc.personal
