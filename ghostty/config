@@ -4,16 +4,16 @@
 # --- font: URxvt.font: xft:monaco:size=12,xft:Vazirmatn NL:size=12 ---
 font-family = Monaco
 font-family = Vazirmatn NL
-font-size = 19
+font-size = 15
 # URxvt.lineSpace: 3
-adjust-cell-height = 20%
+adjust-cell-height = 10%
 font-feature = -calt
 font-feature = -liga
 
 # --- look: URxvt.internalBorder: 16, no scrollbar, black/white ---
-window-padding-x = 16
+window-padding-x = 10
 # top small: the tab bar is right above
-window-padding-y = 6,16
+window-padding-y = 4,10
 window-padding-balance = false
 window-decoration = none
 background = #000000

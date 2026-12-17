@@ -125,6 +125,7 @@ ln -sfn $(realpath ./bin/thunar-scratch.sh) $HOME/bin/thunar-scratch.sh
 ln -sfn $(realpath ./ghostty) $HOME/.config/ghostty
 ln -sfn $(realpath ./bin/term) $HOME/bin/term
 ln -sfn $(realpath ./bin/term-link) $HOME/bin/term-link
+ln -sfn $(realpath ./bin/bidi-pty) $HOME/bin/bidi-pty
 mkdir -p $HOME/.local/share/applications
 sed "s|^Exec=term-link|Exec=$HOME/bin/term-link|" ./ghostty/term-link.desktop > $HOME/.local/share/applications/term-link.desktop
 xdg-mime default term-link.desktop inode/directory

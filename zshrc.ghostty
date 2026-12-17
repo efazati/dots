@@ -116,8 +116,8 @@ _gp_build() {
          bg=${hues[h % ${#hues} + 1]} ;;
     esac
     # a pill: rounded caps either side, a computer icon, the name in bold
-    left+="%F{$bg}%K{$bg}%F{#0a0a0a}󰌢  %B${name}%b%k%F{$bg}%f   "
-    llen+=$(( ${#name} + 8 ))
+    left+="%F{$bg}%K{$bg}%F{#0a0a0a}󰌢 %B${name}%b%k%F{$bg}%f  "
+    llen+=$(( ${#name} + 6 ))
   fi
   _gp_path >/dev/null   # for _gp_plain; the $(...) below runs in a subshell
   left+="%F{#8be9fd}%B$(_gp_path)%b%f"
