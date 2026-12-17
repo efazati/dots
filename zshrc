@@ -93,7 +93,7 @@ function build_prompt() {
       prod*|prd|live)     env_color="$bg[red]$fg[white]" ;;
       stg*|stag*|uat)     env_color="$bg[yellow]$fg[black]" ;;
       dev*|local*|test*)  env_color="$bg[green]$fg[black]" ;;
-      *)                  env_color="$bg[blue]$fg[white]" ;;
+      *)                  env_color="$bg[blue]$fg[black]" ;;
     esac
     env_badge="%{$env_color%} ${PROMPT_ENV} %{$reset_color%} "
     env_len=$(( ${#PROMPT_ENV} + 3 ))   # 2 padding spaces + 1 trailing space

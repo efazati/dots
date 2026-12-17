@@ -6,7 +6,7 @@ font-family = Monaco
 font-family = Vazirmatn NL
 font-size = 19
 # URxvt.lineSpace: 3
-adjust-cell-height = 3
+adjust-cell-height = 20%
 font-feature = -calt
 font-feature = -liga
 

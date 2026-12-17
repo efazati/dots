@@ -7,16 +7,20 @@
 # (SHLVL > 1) or inside tmux, where it would only be noise.
 if (( $+commands[fastfetch] )) && [[ $SHLVL -le 1 && -z $TMUX ]]; then
   _ff_logo=(--logo-type small)
-  [[ -f ~/Pictures/bg.jpg ]] && _ff_logo=(--logo ~/Pictures/bg.jpg --logo-type kitty-direct --logo-width 18 --logo-height 8)
+  [[ -f ~/Pictures/bg.jpg ]] && _ff_logo=(--logo ~/Pictures/bg.jpg --logo-type kitty --logo-width 18 --logo-height 8)
   fastfetch $_ff_logo --structure Title:OS:Uptime:CPU:Memory
   unset _ff_logo
 fi
 
-# ls with an icon per file and the git state per line
+# ls with an icon per file and the git state per line. Two cells per icon:
+# Nerd Font glyphs are wider than one cell and otherwise run into the name.
+# Permissions, sizes and owner are dimmed so the names are what you read.
 if (( $+commands[eza] )); then
+  export EZA_ICON_SPACING=2
+  export EZA_COLORS="ur=2;37:uw=2;37:ux=2;37:ue=2;37:gr=2;37:gw=2;37:gx=2;37:tr=2;37:tw=2;37:tx=2;37:xa=2;37:sn=2;37:sb=2;37:uu=2;37:un=33:da=36:hd=1;4;37"
   alias ls="eza --icons=always --group-directories-first"
-  alias l="eza --icons=always --group-directories-first -l --git --time-style=relative"
-  alias ll="eza --icons=always --group-directories-first -la --git --time-style=relative"
+  alias l="eza --icons=always --group-directories-first -l --git --no-user --no-permissions --time-style=relative"
+  alias ll="eza --icons=always --group-directories-first -la --git --no-user --time-style=relative"
   alias lt="eza --icons=always --tree --level=2 --git-ignore"
 fi
 
