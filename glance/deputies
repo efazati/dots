@@ -1,0 +1,6 @@
+# The Deputies glance asks, one per line: name, ssh target, deputy user.
+# Each answers `deputy glance` for its own accounts; rows show side by side,
+# tagged with the name when there is more than one. A machine with a list of
+# its own keeps it in ~/.config/glance/deputies instead.
+home   deputy@deputy-blade      efazati
+# isc  efazati@192.168.55.136   efazati   # once this laptop has a key there and isc runs a deputy with glance

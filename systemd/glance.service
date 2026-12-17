@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh glance's Jira, GitHub and mail cache (rofi/glance.py)
+Description=Refresh glance (rofi/glance.py): what every Deputy in glance/deputies says is waiting
 After=network-online.target
 [Service]
 Type=oneshot
