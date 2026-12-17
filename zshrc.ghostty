@@ -1,0 +1,33 @@
+# Only in Ghostty: the things urxvt could not draw (pictures, file icons).
+# Sourced from zshrc when TERM_PROGRAM is ghostty, so urxvt and ssh shells
+# stay exactly as they were. Each piece checks its tool is there, because
+# this file travels to every machine the dots go to.
+
+# A short hello on a fresh window, picture and all. Not in nested shells
+# (SHLVL > 1) or inside tmux, where it would only be noise.
+if (( $+commands[fastfetch] )) && [[ $SHLVL -le 1 && -z $TMUX ]]; then
+  _ff_logo=(--logo-type small)
+  [[ -f ~/Pictures/bg.jpg ]] && _ff_logo=(--logo ~/Pictures/bg.jpg --logo-type kitty-direct --logo-width 18 --logo-height 8)
+  fastfetch $_ff_logo --structure Title:OS:Uptime:CPU:Memory
+  unset _ff_logo
+fi
+
+# ls with an icon per file and the git state per line
+if (( $+commands[eza] )); then
+  alias ls="eza --icons=always --group-directories-first"
+  alias l="eza --icons=always --group-directories-first -l --git --time-style=relative"
+  alias ll="eza --icons=always --group-directories-first -la --git --time-style=relative"
+  alias lt="eza --icons=always --tree --level=2 --git-ignore"
+fi
+
+# a picture in the terminal: img a.png [b.jpg ...]
+(( $+commands[viu] )) && alias img="viu -w 80"
+
+# yazi, and stay in the folder you were in when you quit (q); Q quits without
+y() {
+  local tmp=$(mktemp -t yazi-cwd.XXXXXX) cwd
+  yazi "$@" --cwd-file="$tmp"
+  cwd=$(<"$tmp")
+  [[ -n $cwd && $cwd != $PWD ]] && builtin cd -- "$cwd"
+  rm -f -- "$tmp"
+}

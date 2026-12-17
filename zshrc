@@ -605,6 +605,8 @@ screencast () {
 }
 
 
+# Ghostty-only extras (pictures, icons); see zshrc.ghostty
+[[ $TERM_PROGRAM == ghostty && -f ~/project/dots/zshrc.ghostty ]] && source ~/project/dots/zshrc.ghostty
 # Check if .zshrc.personal exists and source it
 if [[ -f ~/.zshrc.personal ]]; then
     source ~/.zshrc.personal
