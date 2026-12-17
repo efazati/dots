@@ -1,6 +1,9 @@
 [Unit]
-Description=Refresh glance (rofi/glance.py): what every Deputy in glance/deputies says is waiting
+Description=glance: what every Deputy in glance/deputies says is waiting, as a page (glance/server.py)
 After=network-online.target
 [Service]
-Type=oneshot
-ExecStart=%h/.config/rofi/glance.py --refresh
+# %h/bin/glance-server is the link dots-doctor makes into the repo
+ExecStart=/usr/bin/python3 %h/bin/glance-server
+Restart=on-failure
+[Install]
+WantedBy=default.target

@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""glance: what is waiting, from every Deputy, as a page of its own.
+
+Super+Ctrl+i (bin/glance) opens it in a Chromium window of its own; the same
+key closes it. This is the server behind that page, on 127.0.0.1 only:
+
+  GET  /                 the page (glance/index.html)
+  GET  /api/feed         every Deputy's `deputy glance`, from the cache
+  POST /api/refresh      ask them all again now
+  GET  /api/show         one row in full (`deputy glance show`), markdown
+                         already turned into HTML
+  POST /api/send         hand a row to a session (`deputy send -s <id>`)
+  POST /api/open         a link in the browser it is used in
+  POST /api/close        close the window
+
+Everything comes from Deputy, never from Jira, GitHub or Gmail directly: each
+Deputy in glance/deputies is asked over ssh and answers for its own accounts.
+No token for any of them lives on this machine.
+
+It was a rofi menu first. rofi draws one font in rows of text, so a ticket's
+description, its comments and a PR's checks could only be squeezed into a
+message box, and a list with more than three facts a row read as a wall.
+
+Every /api call must carry X-Glance-Token, a secret made at start and handed
+to the window in the address's #fragment (which no request carries). A page
+on any other site cannot set that header without a preflight, and nothing
+here answers one, so it cannot make this server send work to a session.
+"""
+import concurrent.futures, fcntl, html, http.server, json, os, re, secrets, shlex, socketserver
+import subprocess, sys, threading, time, urllib.parse
+
+HOME = os.path.expanduser("~")
+HERE = os.path.dirname(os.path.realpath(__file__))
+CACHE = os.path.join(HOME, ".cache", "glance")
+FEED = os.path.join(CACHE, "feed.json")
+TOKEN = os.path.join(CACHE, "token")
+PORT = int(os.environ.get("GLANCE_PORT", "21950"))
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
+EVERY = 180  # seconds between refreshes while the server runs
+
+try:
+    import markdown
+except ImportError:  # the page still works, as plain text
+    markdown = None
+
+
+# ---------------------------------------------------------------- deputies
+def deputies():
+    """name, ssh target, deputy user: ~/.config/glance/deputies when this
+    machine has its own list, else the dots' one."""
+    for path in (os.path.join(HOME, ".config", "glance", "deputies"), os.path.join(HERE, "deputies")):
+        if os.path.exists(path):
+            out = []
+            for line in open(path):
+                f = line.split("#")[0].split()
+                if len(f) >= 3:
+                    out.append({"name": f[0], "ssh": f[1], "user": f[2]})
+            return out
+    return []
+
+
+def by_name(name):
+    return next((d for d in deputies() if d["name"] == name), None)
+
+
+def run_on(d, *args, timeout=60):
+    """A deputy command on d's machine. ~/.local/bin is spelled out: a
+    non-interactive ssh shell reads no rc file and has no ~/.local/bin."""
+    remote = "~/.local/bin/deputy -u " + shlex.quote(d["user"]) + " " + " ".join(shlex.quote(a) for a in args)
+    r = subprocess.run(SSH + [d["ssh"], remote], capture_output=True, text=True, timeout=timeout)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr.strip() or r.stdout.strip() or "failed").splitlines()[-1][:300])
+    return r.stdout
+
+
+# ----------------------------------------------------------------- the feed
+def load():
+    try:
+        return json.load(open(FEED))
+    except Exception:
+        return {}
+
+
+def refresh():
+    os.makedirs(CACHE, exist_ok=True)
+    lock = open(os.path.join(CACHE, "lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # one is under way: wait for it, then use its answer
+        return
+    old = load().get("deputies", {})
+    feed = {"at": time.time(), "deputies": {}}
+
+    def one(d):
+        try:
+            return d["name"], json.loads(run_on(d, "glance"))
+        except Exception as e:
+            # keep what that Deputy said last rather than blank its rows
+            prev = dict(old.get(d["name"], {}))
+            prev["unreachable"] = str(e)[:300]
+            return d["name"], prev
+
+    with concurrent.futures.ThreadPoolExecutor() as ex:
+        for name, f in ex.map(one, deputies()):
+            feed["deputies"][name] = f
+    tmp = FEED + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(feed, f, ensure_ascii=False)
+    os.replace(tmp, FEED)
+
+
+def refresher():
+    while True:
+        try:
+            refresh()
+        except Exception as e:
+            print("refresh:", e, file=sys.stderr)
+        time.sleep(EVERY)
+
+
+# ------------------------------------------------------------------ a row
+def md(text):
+    """Markdown to HTML with the text escaped first: what comes back from a
+    ticket or a PR is other people's writing, and markdown passes raw HTML
+    straight through."""
+    text = html.escape(text or "", quote=False)
+    if markdown is None:
+        return "<p>" + text.replace("\n\n", "</p><p>").replace("\n", "<br>") + "</p>"
+    out = markdown.markdown(text, extensions=["fenced_code", "sane_lists", "nl2br"])
+    # each block finds its own direction: a Persian paragraph right to left,
+    # an English one left to right, in the same ticket
+    return re.sub(r"<(p|li|h[1-6]|ul|ol|pre)>", r'<\1 dir="auto">', out)
+
+
+def plain(text):
+    """A mail body: not markdown, only paragraphs and the links in it."""
+    t = html.escape(text or "", quote=False).strip()
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    t = re.sub(r"(https?://[^\s<]+)", r'<a href="\1">\1</a>', t)
+    return "".join(f'<p dir="auto">{p.replace(chr(10), "<br>")}</p>' for p in t.split("\n\n"))
+
+
+def show(q):
+    d = by_name(q.get("d", ""))
+    if d is None:
+        raise RuntimeError("no Deputy named " + q.get("d", ""))
+    kind = q.get("kind", "")
+    args = {"jira": ["jira", q.get("a", "")], "pr": ["pr", q.get("a", "")], "issue": ["issue", q.get("a", "")],
+            "mail": ["mail", q.get("a", ""), q.get("b", "")]}.get(kind)
+    if not args:
+        raise RuntimeError("cannot show a " + kind)
+    det = json.loads(run_on(d, "glance", "show", *args, timeout=45))
+    det["body_html"] = plain(det.get("body")) if kind == "mail" else md(det.get("body"))
+    for c in det.get("comments") or []:
+        c["body_html"] = md(c.get("body"))
+    return det
+
+
+def send(body):
+    d = by_name(body.get("d", ""))
+    sid, text = body.get("session", ""), (body.get("text") or "").strip()
+    if d is None or not sid or not text:
+        raise RuntimeError("a Deputy, a session and some words, please")
+    run_on(d, "send", *([] if sid == "main" else ["-s", sid]), text, timeout=30)
+    return {"sent": True, "to": f"{d['name']} {sid}"}
+
+
+def open_url(body):
+    url = body.get("url", "")
+    if not re.match(r"^https?://", url):
+        raise RuntimeError("not a web address")
+    # mail in Firefox, the rest in Chromium: the browsers they are used in
+    browser = "firefox" if body.get("mail") or url.startswith("https://mail.google.com/") else "chromium"
+    subprocess.Popen([browser, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return {"opened": url}
+
+
+def close_window():
+    subprocess.run(["i3-msg", '[class="^glance$"] kill'], capture_output=True)
+    return {"closed": True}
+
+
+# ----------------------------------------------------------------- serving
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def reply(self, code, body, kind="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def allowed(self):
+        if self.headers.get("X-Glance-Token") != SECRET:
+            self.reply(403, {"error": "no token"})
+            return False
+        return True
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = dict(urllib.parse.parse_qsl(u.query))
+        if u.path == "/":
+            return self.reply(200, open(os.path.join(HERE, "index.html"), "rb").read(), "text/html; charset=utf-8")
+        if not self.allowed():
+            return
+        try:
+            if u.path == "/api/feed":
+                feed = load()
+                if time.time() - feed.get("at", 0) > 60:
+                    threading.Thread(target=refresh, daemon=True).start()
+                return self.reply(200, feed)
+            if u.path == "/api/show":
+                return self.reply(200, show(q))
+        except Exception as e:
+            return self.reply(502, {"error": str(e)})
+        self.reply(404, {"error": "no such thing"})
+
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path)
+        if not self.allowed():
+            return
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if u.path == "/api/refresh":
+                refresh()
+                return self.reply(200, load())
+            if u.path == "/api/send":
+                return self.reply(200, send(body))
+            if u.path == "/api/open":
+                return self.reply(200, open_url(body))
+            if u.path == "/api/close":
+                return self.reply(200, close_window())
+        except Exception as e:
+            return self.reply(502, {"error": str(e)})
+        self.reply(404, {"error": "no such thing"})
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+if __name__ == "__main__":
+    os.makedirs(CACHE, exist_ok=True)
+    SECRET = secrets.token_urlsafe(24)
+    fd = os.open(TOKEN, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.write(fd, SECRET.encode())
+    os.close(fd)
+    threading.Thread(target=refresher, daemon=True).start()
+    Server(("127.0.0.1", PORT), Handler).serve_forever()

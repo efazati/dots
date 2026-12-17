@@ -1,0 +1,19 @@
+#!/bin/sh
+# glance: the window on Super+Ctrl+i (glance/server.py has the why).
+# The same key closes it. The server is a user unit (glance.service), started
+# here if it is not up yet, so the first press after a login still works.
+# A Chromium of its own (--user-data-dir) so the window carries class
+# "glance" for i3 to float, and so closing it never closes the browser in
+# use. Under ~/snap/chromium/common: the snap may not write into hidden
+# folders of the home directory.
+if xdotool search --class '^glance$' >/dev/null 2>&1; then
+  exec i3-msg -q '[class="^glance$"] kill'
+fi
+port=${GLANCE_PORT:-21950}
+if ! curl -s -o /dev/null "http://127.0.0.1:$port/"; then
+  systemctl --user start glance.service
+  for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.2; done
+fi
+token=$(cat "$HOME/.cache/glance/token")
+exec chromium --user-data-dir="$HOME/snap/chromium/common/glance" --class=glance \
+  --app="http://127.0.0.1:$port/#$token" --window-size=1500,920 >/dev/null 2>&1
