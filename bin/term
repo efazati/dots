@@ -1,0 +1,23 @@
+#!/bin/sh
+# The terminal: Ghostty where it is installed, urxvt where it is not (the
+# dots go to machines without Ghostty, and a dead $mod+Return is worse than
+# the old terminal).
+#   term                 a window
+#   term --scratch       the i3 drop-down (instance scratchpad_term)
+#   term -cd DIR         a window in DIR
+#   term -e CMD ARGS...  run CMD
+# The drop-down gets a process of its own (no single instance): i3 finds it
+# by its instance name, and a window handed to a running Ghostty would not
+# carry one.
+G=$(command -v ghostty 2>/dev/null || echo "$HOME/.local/bin/ghostty")
+[ -x "$G" ] || G=
+case $1 in
+  --scratch) shift
+    [ -n "$G" ] && exec "$G" --gtk-single-instance=false --x11-instance-name=scratchpad_term "$@"
+    exec urxvt -name scratchpad_term "$@" ;;
+  -cd) d=$2; shift 2
+    [ -n "$G" ] && exec "$G" --working-directory="$d" "$@"
+    exec urxvt -cd "$d" "$@" ;;
+esac
+[ -n "$G" ] && exec "$G" "$@"
+exec urxvt "$@"

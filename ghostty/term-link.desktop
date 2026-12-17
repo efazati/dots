@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal link
+Comment=Opens term:// links from Ghostty (dots bin/term-link)
+Exec=term-link %u
+NoDisplay=true
+MimeType=x-scheme-handler/term;

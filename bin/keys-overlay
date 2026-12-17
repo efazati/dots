@@ -62,7 +62,7 @@ def key(pattern):
 # starts with "~"; a key that is not bound any more just drops out.
 SECTIONS = [
     ("Windows", "#6CB6FF", [
-        ("~^exec --no-startup-id urxvt$", "Terminal"),
+        ("~^exec --no-startup-id ~/bin/term$", "Terminal"),
         ("~^kill$", "Close window"),
         ("Super + ← → ↑ ↓", "Focus"),
         ("Super + Shift + ← →", "Move window"),
@@ -91,7 +91,7 @@ SECTIONS = [
         ("~scratch music", "Spotify", "a scratchpad: same key hides it", "spotify_spotify.desktop"),
     ]),
     ("Scratchpads", "#C792EA", [
-        ("~scratchpad_urxvt", "Drop-down terminal", "same key hides it, it keeps running"),
+        ("~scratchpad_term", "Drop-down terminal", "same key hides it, it keeps running"),
         ("~thunar-scratch", "Files", "opens Thunar if it is not running"),
         ("~scratch pulseaudio", "Mixer", "opens pavucontrol if it is not running"),
         ("~scratch fpip", "Picture in picture", "only after Firefox has opened one"),

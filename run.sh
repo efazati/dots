@@ -119,6 +119,15 @@ ln -s /home/efazati/.screenlayout/1mon.sh $HOME/bin/screen/default.sh
 
 ln -sfn $(realpath ./bin/warp-scratch.sh) $HOME/bin/warp-scratch.sh
 ln -sfn $(realpath ./bin/thunar-scratch.sh) $HOME/bin/thunar-scratch.sh
+# Ghostty: config dir, the term wrapper i3 and rofi call, and the folder
+# opener that makes folder links in the prompt and ls cd (see zshrc.ghostty).
+# Ghostty itself: sudo pacman -S ghostty (or its .deb on Debian).
+ln -sfn $(realpath ./ghostty) $HOME/.config/ghostty
+ln -sfn $(realpath ./bin/term) $HOME/bin/term
+ln -sfn $(realpath ./bin/term-link) $HOME/bin/term-link
+mkdir -p $HOME/.local/share/applications
+sed "s|^Exec=term-link|Exec=$HOME/bin/term-link|" ./ghostty/term-link.desktop > $HOME/.local/share/applications/term-link.desktop
+xdg-mime default term-link.desktop inode/directory
 # Thunar restoring its own size/position fights the scratchpad centering.
 xfconf-query -c thunar -p /misc-remember-geometry -n -t bool -s false
 

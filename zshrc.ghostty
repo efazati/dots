@@ -1,7 +1,14 @@
-# Only in Ghostty: the things urxvt could not draw (pictures, file icons).
-# Sourced from zshrc when TERM_PROGRAM is ghostty, so urxvt and ssh shells
-# stay exactly as they were. Each piece checks its tool is there, because
-# this file travels to every machine the dots go to.
+# Only in Ghostty: the things urxvt could not draw (pictures, file icons,
+# clickable folders). Sourced from zshrc when TERM_PROGRAM is ghostty, so
+# urxvt and ssh shells stay exactly as they were. Each piece checks its tool
+# is there, because this file travels to every machine the dots go to.
+#
+# Clicks: ctrl+click a folder (in the prompt or in ls) to cd into it, the
+# cluster or namespace in the prompt for a picker, the branch for GitHub.
+# They are plain file:// links (Ghostty opens no scheme it does not know);
+# bin/term-link, the folder opener, types the command into the Ghostty that
+# has focus. The cluster links point at two marker folders it recognises.
+mkdir -p ~/.cache/term-link/kube-context ~/.cache/term-link/kube-namespace
 
 # A short hello on a fresh window, picture and all. Not in nested shells
 # (SHLVL > 1) or inside tmux, where it would only be noise.
@@ -12,16 +19,34 @@ if (( $+commands[fastfetch] )) && [[ $SHLVL -le 1 && -z $TMUX ]]; then
   unset _ff_logo
 fi
 
+# OSC 8 link around prompt text; the %{ %} keep the escapes out of the width.
+# BEL ends it, not ESC \: a backslash in a prompt is one more thing to escape.
+_gp_link() { print -rn -- "%{"$'\e'"]8;;$1"$'\a'"%}$2%{"$'\e'"]8;;"$'\a'"%}"; }
+_gp_enc()  { local s=${1//\%/%25}; print -rn -- "${s// /%20}"; }
+
 # ls with an icon per file and the git state per line. Two cells per icon:
 # Nerd Font glyphs are wider than one cell and otherwise run into the name.
-# Permissions, sizes and owner are dimmed so the names are what you read.
+# Permissions, sizes and owner are dimmed so the names are what you read;
+# folders in a soft blue, as the palette's #00afff glared on black.
+# eza's --hyperlink makes every name a file:// link: a folder goes into it
+# (bin/term-link), a file opens in its app.
 if (( $+commands[eza] )); then
   export EZA_ICON_SPACING=2
-  export EZA_COLORS="ur=2;37:uw=2;37:ux=2;37:ue=2;37:gr=2;37:gw=2;37:gx=2;37:tr=2;37:tw=2;37:tx=2;37:xa=2;37:sn=2;37:sb=2;37:uu=2;37:un=33:da=36:hd=1;4;37"
-  alias ls="eza --icons=always --group-directories-first"
-  alias l="eza --icons=always --group-directories-first -l --git --no-user --no-permissions --time-style=relative"
-  alias ll="eza --icons=always --group-directories-first -la --git --no-user --time-style=relative"
-  alias lt="eza --icons=always --tree --level=2 --git-ignore"
+  export EZA_COLORS="di=38;2;137;180;250:ur=2;37:uw=2;37:ux=2;37:ue=2;37:gr=2;37:gw=2;37:gx=2;37:tr=2;37:tw=2;37:tx=2;37:xa=2;37:sn=2;37:sb=2;37:uu=2;37:un=33:da=36:hd=1;4;37"
+  _ez() {
+    if [[ ! -t 1 ]]; then command eza "$@"; return; fi
+    local -a opt=(--color=always --icons=always --hyperlink --group-directories-first --width=$COLUMNS)
+    local a grid=1
+    for a; do
+      [[ $a == -[^-]* && $a == *[l1T]* || $a == --(long|oneline|tree)* ]] && grid=0
+    done
+    (( grid )) && opt+=(--grid)
+    command eza $opt "$@"
+  }
+  alias ls="_ez"
+  alias l="_ez -l --git --no-user --no-permissions --time-style=relative"
+  alias ll="_ez -la --git --no-user --time-style=relative"
+  alias lt="_ez --tree --level=2 --git-ignore"
 fi
 
 # a picture in the terminal: img a.png [b.jpg ...]
@@ -38,10 +63,9 @@ y() {
 
 # Prompt of its own in Ghostty: Nerd Font icons (built into Ghostty, missing
 # from urxvt's fonts), 24-bit colours (%F{#hex}; Ghostty sets COLORTERM), a
-# faint rule in place of the yellow one, and the branch is a link to GitHub
-# (ctrl+click). urxvt keeps build_prompt from zshrc.
+# faint rule in place of the yellow one. urxvt keeps build_prompt from zshrc.
 #
-#  PC  󰉋 ~/project/dots    master ──────────────── ✘ 1  󱃾 dd-prd:ns  18:22
+#  󰌢 PC   󰋜 › project › dots    master ──────── ✘ 1   󱃾 dd-prd:ns   18:22
 # ❯
 _gp_branch_url() {
   local url=$(git remote get-url origin 2>/dev/null)
@@ -52,9 +76,33 @@ _gp_branch_url() {
   esac
   print -rn -- "$url/tree/$1"
 }
+# The folder as breadcrumbs, each a link to its own folder: 󰋜 › project › dots.
+# Not ~/project/dots: Ghostty finds paths in text by itself and its match
+# (which xdg-open cannot open, ~ and all) wins over the links on top.
+# Sets _gp_plain to the same text without escapes, for the width.
+_gp_path() {
+  local disp=${(%):-%~} out="" sep="" abs part
+  local -a dp=(${(s:/:)disp}) ap=(${(s:/:)PWD})
+  integer n=${#dp} i k
+  _gp_plain=""
+  if [[ $disp == /* ]]; then
+    out=$(_gp_link "file:///" "/"); _gp_plain="/"; sep=" %F{#4a4a4a}›%F{#8be9fd} "
+  fi
+  for (( i = 1; i <= n; i++ )); do
+    k=$(( ${#ap} - (n - i) ))
+    abs="/${(j:/:)ap[1,k]}"
+    part=${dp[i]}
+    [[ $i == 1 && $part == "~" ]] && part="󰋜"
+    part=${(g::)part}
+    out+="${sep}$(_gp_link "file://$(_gp_enc "$abs")" "${part//\%/%%}")"
+    _gp_plain+="${sep:+ › }${part}"
+    sep=" %F{#4a4a4a}›%F{#8be9fd} "
+  done
+  print -rn -- "$out"
+}
 _gp_build() {
-  local code=$? e=$'\e'
-  local left="" right="" bg branch url k
+  local code=$?
+  local left="" right="" bg branch url
   integer llen=0 rlen=0 fill
   if [[ -n $PROMPT_ENV ]]; then
     case ${PROMPT_ENV:l} in
@@ -63,18 +111,19 @@ _gp_build() {
       dev*|local*|test*) bg="#50fa7b" ;;
       *)                 bg="#00afff" ;;
     esac
-    left+="%K{$bg}%F{#000000}%B ${PROMPT_ENV} %b%k%f  "
-    llen+=$(( ${#PROMPT_ENV} + 4 ))
+    # a pill: rounded caps either side, a computer icon, the name in bold
+    left+="%F{$bg}%K{$bg}%F{#0a0a0a}󰌢  %B${PROMPT_ENV}%b%k%F{$bg}%f   "
+    llen+=$(( ${#PROMPT_ENV} + 8 ))
   fi
-  local p=${(%):-%~}
-  left+="%F{#8be9fd}󰉋 %B%~%b%f"
-  llen+=$(( 2 + ${#p} ))
+  _gp_path >/dev/null   # for _gp_plain; the $(...) below runs in a subshell
+  left+="%F{#8be9fd}%B$(_gp_path)%b%f"
+  llen+=${#_gp_plain}
   if git rev-parse --is-inside-work-tree &>/dev/null; then
     branch=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
     url=$(_gp_branch_url "$branch")
-    [[ -n $url ]] && branch="%{${e}]8;;${url}${e}\\%}${branch}%{${e}]8;;${e}\\%}"
+    llen+=$(( 5 + ${#branch} ))
+    [[ -n $url ]] && branch=$(_gp_link "$url" "$branch")
     left+="   %F{#ff79c6} ${branch}%f"
-    llen+=$(( 5 + ${#${(S)branch//\%\{*\%\}/}} ))
   fi
   if (( code )); then
     right+="%F{#ff5555}✘ ${code}%f   "
@@ -83,12 +132,11 @@ _gp_build() {
   if (( $+functions[_kube_ps1_prompt_update] )); then
     _kube_ps1_prompt_update 2>/dev/null
     if [[ -n $KUBE_PS1_CONTEXT && $KUBE_PS1_CONTEXT != N/A && ${KUBE_PS1_ENABLED:-on} == on ]]; then
-      k="${KUBE_PS1_CONTEXT}:${KUBE_PS1_NAMESPACE}"
-      right+="%F{#6272a4}󱃾 ${k}%f   "
-      rlen+=$(( ${#k} + 5 ))
+      right+="%F{#bd93f9}$(_gp_link "file://$HOME/.cache/term-link/kube-context" "󱃾 ${KUBE_PS1_CONTEXT}")%f%F{#5a5a5a}:%f%F{#9a8fc8}$(_gp_link "file://$HOME/.cache/term-link/kube-namespace" "${KUBE_PS1_NAMESPACE}")%f   "
+      rlen+=$(( ${#KUBE_PS1_CONTEXT} + ${#KUBE_PS1_NAMESPACE} + 6 ))
     fi
   fi
-  right+="%F{#6272a4}%D{%H:%M}%f"
+  right+="%F{#6e6e6e}%D{%H:%M}%f"
   rlen+=5
   fill=$(( ${COLUMNS:-80} - llen - rlen - 4 ))
   (( fill < 1 )) && fill=1
@@ -103,3 +151,29 @@ RPROMPT=''
 # sets them; its default user@host:path filled every tab with the same text).
 ZSH_THEME_TERM_TAB_TITLE_IDLE="%1~"
 ZSH_THEME_TERM_TITLE_IDLE="%1~"
+
+# Persian: Ghostty, like every terminal here but urxvt with its bidi
+# extension, draws text in the order it is stored, so Persian comes out
+# reversed and its letters unjoined. fribidi puts it right: fa is that as a
+# filter (cmd | fa), and cat runs it by itself on a file with Persian in it.
+# unalias first and "function cat": zsh expands aliases while it reads a
+# block, so a cat() inside the if would have defined bat().
+unalias cat 2>/dev/null
+if (( $+commands[fribidi] )); then
+  fa() { fribidi --nopad --nobreak "$@"; }
+  function cat {
+    local f rtl=0
+    if [[ -t 1 ]]; then
+      for f; do
+        [[ -f $f ]] && LC_ALL=C.UTF-8 grep -qP '[\x{0600}-\x{06FF}]' -- "$f" && rtl=1
+      done
+    fi
+    if (( rtl )); then
+      for f; do fribidi --nopad --nobreak < "$f"; done | bat --style=plain --paging=never
+    else
+      bat "$@"
+    fi
+  }
+else
+  alias cat=bat
+fi

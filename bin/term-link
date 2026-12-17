@@ -1,0 +1,28 @@
+#!/bin/sh
+echo "$@" >> /tmp/xvfb/link.log
+# Handler for the term:// links Ghostty shows (zshrc.ghostty): it types the
+# command into the terminal the link was clicked in.
+#   term://cd/<percent-encoded path>   cd there
+#   term://kube/context                kubectx picker
+#   term://kube/namespace              kubens picker
+# Only into a focused Ghostty: a term:// link clicked anywhere else, a web
+# page say, does nothing. What was already typed at the prompt is kept:
+# Esc q (zsh push-line) sets it aside and it comes back after the command.
+url=$1
+case $(xdotool getactivewindow getwindowclassname 2>/dev/null) in
+  *ghostty*) ;;
+  *) exit 0 ;;
+esac
+case $url in
+  term://cd/*)
+    p=$(printf '%s' "${url#term://cd}" | python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()), end="")')
+    [ -d "$p" ] || exit 0
+    cmd=" cd -- '$(printf '%s' "$p" | sed "s/'/'\\\\''/g")'" ;;
+  term://kube/context)   cmd=" kubectx" ;;
+  term://kube/namespace) cmd=" kubens" ;;
+  *) exit 0 ;;
+esac
+sleep 0.1
+xdotool key --clearmodifiers Escape q
+xdotool type --clearmodifiers --delay 1 -- "$cmd"
+xdotool key --clearmodifiers Return

@@ -50,7 +50,7 @@ try:
     _PRIV = json.load(open(PRIVATE))
 except (OSError, ValueError):
     _PRIV = {}
-TERM = ["urxvt", "-e"]
+TERM = [os.path.join(HOME, "bin", "term"), "-e"]
 SCRIPTS = os.path.join(HOME, ".config", "polybar", "scripts")
 DIM, FAINT = "#8B93A1", "#5F6774"
 
@@ -356,7 +356,7 @@ def user_entries():
         elif t == "type":
             act = lambda x=it["txt"]: run(["xdotool", "sleep", "0.6", "type", "--", x])
         elif t == "path":
-            act = lambda p=os.path.expanduser(it["path"]): run(["urxvt", "-cd", p])
+            act = lambda p=os.path.expanduser(it["path"]): run([os.path.join(HOME, "bin", "term"), "-cd", p])
         elif t == "ssh":
             act = lambda h=f'{it["user"]}@{it["host"]}': run(TERM + ["ssh", h])
         hint = it.get("host") or it.get("path") or ""
@@ -377,7 +377,7 @@ KEY_NAMES = [  # (pattern in the command, name, glyph)
     (r"tgmedia.*scratchpad show", "Telegram media (scratchpad)", "folder"),
     (r"tgmedia.*move scratchpad", "Send window to Telegram media scratchpad", "folder"),
     (r"fpip.*scratchpad show", "Picture in picture (scratchpad)", "cube"),
-    (r"scratchpad_urxvt", "Drop-down terminal", "terminal"),
+    (r"scratchpad_term", "Drop-down terminal", "terminal"),
     (r"thunar-scratch", "Files (scratchpad)", "folder"),
     (r"music.*scratchpad show", "Music (scratchpad)", "speaker"),
     (r"pulseaudio.*scratchpad show", "Mixer (scratchpad)", "speaker"),
@@ -434,7 +434,7 @@ KEY_NAMES = [  # (pattern in the command, name, glyph)
     (r"vlc-overlay key v", "VLC: next subtitle", "speaker"),
     (r"dunstctl action", "Open where the last notification came from", "bell"),
     (r"dunstctl history-pop", "Last notification again", "bell"),
-    (r"exec --no-startup-id urxvt$", "Terminal", "terminal"),
+    (r"exec --no-startup-id ~/bin/term$", "Terminal", "terminal"),
 ]
 KEY_SKIP = re.compile(r"^workspace (number|\$w)|move container to workspace|^move workspace \$w|^focus (left|right|up|down)$|"
                       r"^move (left|right|up|down)$|^mode |^split |^resize ")
