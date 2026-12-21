@@ -53,7 +53,23 @@ if grep -qx "$class hidden" <<<"$state"; then
 fi
 
 profile=$HOME/snap/chromium/common/glance-$name
-mkdir -p "$profile"
+mkdir -p "$profile/Default"
+# Translate off where Chromium keeps it, in the profile: the flag for it did
+# nothing in Chromium 150, and the bar asked on every page. Written only here,
+# where no window of this profile runs, since Chromium rewrites the file.
+python3 - "$profile/Default/Preferences" <<'PY'
+import json, sys
+p = sys.argv[1]
+try: d = json.load(open(p))
+except Exception: d = {}
+if (d.get("translate") or {}).get("enabled") is not False:
+    d.setdefault("translate", {})["enabled"] = False
+    json.dump(d, open(p, "w"))
+PY
+# Links the page opens in a new tab go to the browser in use (glance/ext,
+# glance/opener.py), not to a tab of this window. The opener is started here
+# too, for a machine whose dots-doctor has not linked its unit yet.
+systemctl --user is-active -q glance-open.service || systemctl --user start glance-open.service 2>/dev/null
 url=$web/
 if [ -z "$(find "$profile/.logged-in" -mtime -25 2>/dev/null)" ]; then
   token=$(ssh -o BatchMode=yes -o ConnectTimeout=6 "$ssh" "cat ~/.local/share/deputy/users/$user/state/web.token" 2>/dev/null)
@@ -66,5 +82,8 @@ done
 # Translate off: the page is Persian, and Chrome offered to translate it each time.
 # Dark comes from the desktop's colour-scheme, which dots-doctor sets to
 # prefer-dark: Chromium 150 reads that and ignores --force-dark-mode.
-exec "$b" --user-data-dir="$profile" --class="$class" --disable-features=Translate \
+# DisableLoadExtensionCommandLineSwitch: Google Chrome (arch) refuses
+# --load-extension without it.
+exec "$b" --user-data-dir="$profile" --class="$class" --load-extension="$DOTS/glance/ext" \
+  --disable-features=Translate,DisableLoadExtensionCommandLineSwitch \
   --app="$url" --window-size=1500,920 >/dev/null 2>&1

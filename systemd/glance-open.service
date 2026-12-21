@@ -1,0 +1,8 @@
+[Unit]
+Description=glance: links from the glance window opened in the browser in use (glance/opener.py)
+[Service]
+# %h/bin/glance-open is the link dots-doctor makes into the repo
+ExecStart=/usr/bin/python3 %h/bin/glance-open
+Restart=on-failure
+[Install]
+WantedBy=default.target
