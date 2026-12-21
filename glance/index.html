@@ -375,7 +375,7 @@ body.answering .ask .opt { outline: 2px solid #e69a2e; }
   <button class="tab" data-tab="activity" title="فعالیت Jira (۴)" aria-label="فعالیت"><svg viewBox="0 0 24 24"><path d="M2.5 12H7l3-8 4.5 16 3-8h4"/></svg><span class="n" id="n-activity"></span></button>
   <button class="tab" data-tab="github" title="GitHub (۵)" aria-label="GitHub"><svg viewBox="0 0 24 24" class="fill"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg><span class="n" id="n-github"></span></button>
   <button class="tab" data-tab="mail" title="ایمیل (۶)" aria-label="ایمیل"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="m3.5 7 8.5 6.5L20.5 7"/></svg><span class="n" id="n-mail"></span></button>
-  <input id="filter" placeholder="جست‌وجو…   /" autocomplete="off">
+  <input id="filter" dir="rtl" placeholder="جست‌وجو…   /" autocomplete="off">
   <span class="spacer"></span>
   <span id="errors"></span>
   <span id="fresh"></span>
@@ -392,7 +392,7 @@ body.answering .ask .opt { outline: 2px solid #e69a2e; }
   <h2 id="c-title"></h2>
   <div class="sub" id="c-sub"></div>
   <div class="sessions" id="c-sessions"></div>
-  <textarea id="c-text" dir="auto"></textarea>
+  <textarea id="c-text" dir="rtl"></textarea>
   <div class="row-end"><span class="hint">Ctrl+Enter می‌فرستد · Alt+←/→ یا Alt+1…9 سشن را عوض می‌کند · Esc برمی‌گردد</span>
     <button class="act" id="c-cancel">انصراف</button><button class="act primary" id="c-send">بفرست</button></div>
 </div></div>
@@ -704,9 +704,10 @@ function renderConvo(r, d, keepPlace) {
       <div class="turns">${turns || `<div class="empty">هنوز چیزی گفته نشده.</div>`}${working}</div>
     </div>
     <div class="composer"><div id="asks"></div><div id="sugg"></div><div class="files" id="files"></div>
-      <div class="c-row"><textarea id="reply" dir="auto" placeholder="به ${esc(d.key)} بنویس…   Ctrl+Enter می‌فرستد · Alt+A پیوست · Esc بیرون · F1 کلیدها"></textarea>
+      <div class="c-row"><textarea id="reply" dir="rtl" placeholder="به ${esc(d.key)} بنویس…   Ctrl+Enter می‌فرستد · Alt+A پیوست · Esc بیرون · F1 کلیدها"></textarea>
       <button class="act" id="attach" title="پیوست فایل (Alt+A)">📎</button><button class="act primary" id="reply-send">بفرست</button></div></div>`;
   $("#reply").value = store.get(dk, "");
+  fixDir($("#reply"));
   $("#reply").oninput = e => { store.set(dk, e.target.value); if (e.target.value.trim() && $("#sugg")) $("#sugg").innerHTML = ""; };
   $("#reply").onpaste = e => { const fs = [...(e.clipboardData || {}).files || []]; if (fs.length) { e.preventDefault(); fs.forEach(f => attach(r, f)); } };
   $("#attach").onclick = () => pickFiles(r);
@@ -829,7 +830,10 @@ function setAnswer(t) {
 }
 // every block the page marked dir="auto" gets the counted direction instead
 const fixBlocks = root => root && root.querySelectorAll('[dir="auto"]').forEach(e => { if (e.tagName !== "TEXTAREA" && e.tagName !== "INPUT") e.dir = dirOf(e.textContent); });
-const fixDir = el => { el.dir = el.value.trim() ? dirOf(el.value) : "auto"; };
+// An empty box is right to left, the page's own direction: "auto" put the
+// caret and the placeholder on the left. Typed in, it takes the text's.
+const fixDir = el => { if (el) el.dir = el.value.trim() ? dirOf(el.value) : "rtl"; };
+document.addEventListener("input", e => { if (e.target.matches && e.target.matches("textarea, input")) fixDir(e.target); });
 const QICON = { summarise: "≡", fix: "✓", improve: "✦", shorter: "↧", english: "EN", persian: "فا", reply: "↩", explain: "?", custom: "›" };
 const qhist = () => store.get("quick:hist", []);
 function quickRows() {
@@ -861,9 +865,9 @@ function renderQuick(focus) {
   if (!$("#q-text")) {
     box.innerHTML = `<div class="quick stack">
       <div class="q-in">
-        <textarea id="q-text" dir="auto" placeholder="متن را بنویس یا paste کن…"></textarea>
+        <textarea id="q-text" dir="rtl" placeholder="متن را بنویس یا paste کن…"></textarea>
         <div class="q-acts">${QUICK.map(([a, l], i) => `<button class="act" data-q="${a}"><bdi>${esc(l)}</bdi><kbd>Alt+${i + 1}</kbd></button>`).join("")}</div>
-        <div class="q-custom"><input id="q-ins" dir="auto" placeholder="یا بگو با آن چه کنم، بعد Enter…" autocomplete="off"><button class="act" data-q="custom">اجرا<kbd>↵</kbd></button></div>
+        <div class="q-custom"><input id="q-ins" dir="rtl" placeholder="یا بگو با آن چه کنم، بعد Enter…" autocomplete="off"><button class="act" data-q="custom">اجرا<kbd>↵</kbd></button></div>
       </div>
       <div class="q-out">
         <div class="q-head"><span id="q-what">جواب</span><span class="t-faint">· از <span id="q-by"></span></span><span class="spacer"></span>
@@ -1121,7 +1125,7 @@ function compose(r, s) {
   $("#c-sessions").innerHTML = sessions.map((x, i) => `<button class="sess ${x.id === pick.sid ? "on" : ""}" data-sid="${esc(x.id)}"><b>${esc(x.id)}</b>
       <span class="st ${x.free ? "good" : x.busy ? "busy" : "quiet"}">${x.free ? "آزاد" : x.busy ? "در حال کار" : "بیکار"}${i < 9 ? ` <kbd>Alt+${fa(i + 1)}</kbd>` : ""}</span><span class="ti" dir="auto">${esc(x.title || x.note || "")}</span></button>`).join("");
   const sk = "sheet:" + rkey(r) + ":" + s.label;
-  $("#c-text").value = store.get(sk, s.text);
+  $("#c-text").value = store.get(sk, s.text); fixDir($("#c-text"));
   $("#c-text").oninput = e => store.set(sk, e.target.value);
   pick.sk = sk;
   $("#composer").classList.add("on");
