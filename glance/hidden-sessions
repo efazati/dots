@@ -1,0 +1,7 @@
+# Sessions glance leaves out (server.py, hidden()): the bots and the shared
+# ones, which only ever wait for a yes on their own tab. What is left is main
+# and the s1, s2 ... work is given to. * stands for anything.
+linkedin*
+reddit*
+x
+external*

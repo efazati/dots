@@ -24,17 +24,11 @@ header { display: flex; align-items: center; gap: 6px; padding: 12px 18px; borde
 .tab .n { background: #2e3440; color: var(--fg); border-radius: 999px; padding: 0 8px; font-size: 12px; }
 .tab.on .n { background: var(--blue); color: #0b1220; }
 .tab kbd { color: var(--faint); font: 11px "DejaVu Sans Mono", monospace; }
-#deps { display: flex; gap: 2px; margin-left: 10px; background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 2px; }
-#deps:empty { display: none; }
-#deps button { background: none; border: 0; border-radius: 6px; padding: 4px 11px; color: var(--dim); }
-#deps button:hover { color: var(--fg); }
-#deps button.on { background: var(--sel); color: var(--cyan); font-weight: 600; }
-#deps .down { color: var(--red); }
-#filter { margin-left: 14px; flex: 0 1 260px; min-width: 120px; background: var(--card); border: 1px solid var(--edge); border-radius: 8px; color: var(--fg); padding: 7px 12px; font: inherit; outline: none; }
+#filter { margin-left: 14px; flex: 0 1 320px; background: var(--card); border: 1px solid var(--edge); border-radius: 8px; color: var(--fg); padding: 7px 12px; font: inherit; outline: none; }
 #filter:focus { border-color: var(--blue); }
 .spacer { flex: 1; }
-#fresh { color: var(--faint); font-size: 12px; }
-#errors { color: var(--red); font-size: 12px; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fresh { color: var(--faint); font-size: 12px; white-space: nowrap; }
+#errors { color: var(--red); font-size: 12px; max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icon-btn { background: none; border: 1px solid var(--edge); border-radius: 8px; padding: 5px 10px; color: var(--dim); }
 .icon-btn:hover { color: var(--fg); border-color: var(--faint); }
 
@@ -65,6 +59,7 @@ header { display: flex; align-items: center; gap: 6px; padding: 12px 18px; borde
 .chip.purple { background: #2b2236; color: var(--purple); } .chip.gold { background: #332c1a; color: var(--gold); }
 .t-green { color: var(--green); } .t-red { color: var(--red); } .t-orange { color: var(--orange); } .t-faint { color: var(--faint); }
 .dep { font-size: 11px; color: var(--cyan); border: 1px solid #24484a; border-radius: 4px; padding: 0 5px; }
+.grp { padding: 14px 20px 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--cyan); font-weight: 700; border-bottom: 1px solid var(--edge); }
 .empty { color: var(--faint); padding: 40px; text-align: center; }
 
 /* the opened row */
@@ -92,6 +87,51 @@ pre { background: #14161b; border-radius: 8px; padding: 10px 12px; overflow-x: a
 .c-head .t { color: var(--faint); }
 .loading { color: var(--faint); padding: 60px; text-align: center; }
 
+/* a session: the conversation and a box to answer in */
+.chat .turns { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.msg { max-width: 86%; border-radius: 14px; padding: 6px 16px 6px; line-height: 1.7; overflow-wrap: anywhere; }
+.msg.deputy { align-self: flex-start; background: var(--card); border: 1px solid var(--edge); }
+.msg.you { align-self: flex-end; background: #1d2a3a; border: 1px solid #2f4a6a; }
+.msg.pending { opacity: .6; }
+.msg.routine { background: none; border-style: dashed; padding: 4px 14px; } .r-name { font-size: 12.5px; color: var(--dim); }
+.msg.routine.long .m-body { display: none; }
+.msg.long .m-body { max-height: 150px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60%, transparent); cursor: pointer; }
+.msg p { margin: 6px 0; } .msg ul, .msg ol { padding-inline-start: 22px; margin: 6px 0; }
+.msg table { border-collapse: collapse; margin: 6px 0; font-size: 13px; } .msg td, .msg th { border: 1px solid var(--edge); padding: 3px 8px; }
+.msg blockquote { margin: 6px 0; padding-inline-start: 10px; border-inline-start: 3px solid var(--edge); color: var(--dim); }
+.m-at { font-size: 11px; color: var(--faint); text-align: end; }
+.tools { align-self: flex-start; font-size: 12px; color: var(--faint); padding-left: 6px; }
+.seam { text-align: center; font-size: 12px; color: var(--faint); border-top: 1px dashed var(--edge); margin: 10px 0 0; } .seam span { position: relative; top: -10px; background: var(--bg); padding: 0 10px; }
+.typing { display: flex; gap: 5px; padding: 12px 16px; }
+.typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); animation: blink 1.2s infinite; }
+.typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.composer { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: flex-end; padding: 12px 34px 16px; background: var(--pane); border-top: 1px solid var(--edge); }
+.composer textarea { min-height: 54px; max-height: 220px; flex: 1; }
+
+/* files on a message */
+.composer { flex-direction: column; align-items: stretch; }
+.composer .c-row { display: flex; gap: 10px; align-items: flex-end; }
+.composer.drop { outline: 2px dashed var(--blue); outline-offset: -6px; }
+.files { display: flex; flex-wrap: wrap; gap: 6px; } .files:empty { display: none; }
+.file { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 2px 4px 2px 10px; font-size: 12.5px; }
+.file.up { color: var(--orange); }
+.file button { background: none; border: 0; color: var(--faint); padding: 0 6px; } .file button:hover { color: var(--red); }
+
+/* the quick tab: no list, the text and its answer side by side */
+body.quick-on #list { display: none; }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; padding: 22px 26px; height: 100%; }
+.q-in, .q-out { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+#q-text { flex: 1; min-height: 300px; font-size: 15px; line-height: 1.7; }
+.q-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.q-custom { display: flex; gap: 8px; }
+#q-ins { flex: 1; background: var(--card); border: 1px solid var(--edge); border-radius: 9px; color: var(--fg); padding: 8px 12px; font: inherit; outline: none; }
+#q-ins:focus { border-color: var(--blue); }
+.q-head { display: flex; gap: 8px; align-items: center; color: var(--dim); font-weight: 600; }
+#q-answer p { margin: 0 0 10px; } #q-answer p:last-child { margin: 0; }
+#q-answer { flex: 1; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 14px 18px; line-height: 1.75; overflow-y: auto; font-size: 15px; }
+.q-out.busy #q-answer { opacity: .45; } .q-out.busy #q-what { color: var(--orange); }
+
 /* what to do with it */
 .actions { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--bg) 24%); padding: 26px 34px 18px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .act { background: var(--card); border: 1px solid var(--edge); border-radius: 9px; padding: 8px 14px; }
@@ -105,7 +145,7 @@ pre { background: #14161b; border-radius: 8px; padding: 10px 12px; overflow-x: a
 #composer.on { display: flex; }
 .sheet { width: 760px; max-width: 92vw; background: var(--pane); border: 1px solid var(--edge); border-radius: 14px; padding: 20px 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
 .sheet h2 { font-size: 15px; margin: 0 0 4px; } .sheet .sub { color: var(--dim); font-size: 12.5px; margin-bottom: 14px; }
-.sessions { max-height: 46vh; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.sessions { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .sess { text-align: left; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 12px; }
 .sess:hover { border-color: var(--faint); }
 .sess.on { border-color: var(--blue); background: #1d2a3a; }
@@ -115,48 +155,197 @@ textarea { width: 100%; min-height: 130px; background: var(--card); color: var(-
 textarea:focus { border-color: var(--blue); }
 .sheet .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; align-items: center; }
 .sheet .row-end .hint { color: var(--faint); font-size: 12px; margin-right: auto; }
+#help { position: fixed; inset: 0; background: rgba(8, 9, 12, .6); display: none; align-items: center; justify-content: center; }
+#help.on { display: flex; }
+#help .sheet { width: 960px; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 34px; }
+.keys h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--faint); margin: 14px 0 6px; }
+.keys .k { display: flex; gap: 12px; font-size: 13px; margin: 4px 0; } .keys kbd { flex: 0 0 150px; color: var(--gold); font: 12px "DejaVu Sans Mono", monospace; }
+.keys span { color: var(--dim); }
+.lhint { position: relative; display: inline-block; background: var(--gold); color: #111; font: 700 11px "DejaVu Sans Mono", monospace; border-radius: 4px; padding: 0 4px; margin-right: 4px; }
+.sess kbd { color: var(--faint); font: 10.5px "DejaVu Sans Mono", monospace; }
 #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--sel); border: 1px solid var(--edge); border-radius: 10px; padding: 9px 16px; display: none; }
 #toast.on { display: block; } #toast.bad { color: var(--red); border-color: #5a2a30; }
+
+/* ===================================================== the look, v2
+   One accent (blue) for "this is where you are", colour otherwise only for
+   state (green fine, orange working, red broken). Rows are cards that the
+   selection lifts, not stripes; the chrome steps back so the words lead. */
+:root {
+  --bg: #0e1014; --pane: #13161b; --card: #191d24; --hover: #1a1e25; --sel: #1f2530; --edge: #242a34; --edge2: #2e3542;
+  --fg: #e8ebf1; --dim: #9aa3b2; --faint: #636c7a;
+  --blue: #7aa7ff; --accent-bg: #1b2740; --accent-edge: #2d4472;
+}
+body { font: 14px/1.55 "Inter", "Noto Sans", "Vazirmatn", sans-serif; letter-spacing: .1px; }
+::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #252b35; border-radius: 10px; border: 3px solid var(--bg); } ::-webkit-scrollbar-track { background: transparent; }
+
+header { padding: 10px 16px; gap: 4px; background: var(--bg); border-bottom: 1px solid var(--edge); }
+.tab { border-radius: 9px; padding: 6px 12px; font-size: 13.5px; font-weight: 600; }
+.tab.on { background: var(--sel); box-shadow: none; color: var(--fg); }
+.tab .n { background: transparent; color: var(--faint); padding: 0 2px; font-weight: 600; }
+.tab.on .n { background: transparent; color: var(--blue); }
+/* the tabs are icons: the name is in the tooltip and in the bottom line */
+.tab { height: 38px; min-width: 46px; justify-content: center; padding: 0 12px; gap: 7px; }
+.tab svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.tab svg.fill { fill: currentColor; stroke: none; width: 17px; height: 17px; }
+.tab.on svg { color: var(--blue); }
+.tab .n { font-size: 12px; } .tab .n:empty { display: none; }
+#filter { margin-left: 10px; background: var(--pane); border-radius: 9px; padding: 6px 12px; font-size: 13px; }
+.icon-btn { border: 0; background: var(--pane); border-radius: 8px; padding: 5px 10px; }
+
+#list { background: var(--bg); border-right: 1px solid var(--edge); padding: 8px 8px 40px; width: 44%; }
+.row { margin: 2px 0; padding: 11px 14px 12px; border-left: 0; border-radius: 10px; }
+.row + .row { border-top: 0; }
+.row:hover { background: var(--hover); }
+.row.on { background: var(--sel); box-shadow: inset 0 0 0 1px var(--edge2); }
+.r1 { gap: 9px; }
+.r1 .ic { opacity: .8; }
+.r1 .key { color: var(--dim); font-weight: 500; font-size: 12px; }
+.row.on .r1 .key { color: var(--blue); }
+.r1 .title { font-weight: 600; font-size: 14px; }
+.r2, .r3 { margin-left: 25px; font-size: 12.5px; gap: 3px 12px; margin-top: 4px; }
+.r3 { color: var(--dim); opacity: 1; }
+.chip { background: #20252e; color: var(--dim); border-radius: 6px; font-size: 11.5px; padding: 0 7px; }
+.chip.blue { background: #1a2538; } .chip.green { background: #1a2a1d; } .chip.red { background: #2e1c20; } .chip.orange { background: #2e241a; } .chip.purple { background: #261f31; } .chip.gold { background: #2d2818; }
+.who { color: #b8c4d6; }
+.grp { border: 0; padding: 16px 14px 6px; color: var(--faint); }
+.dep { border: 0; background: #172628; border-radius: 5px; }
+
+#detail { background: var(--pane); }
+#detail .inner { padding: 28px 40px 120px; }
+.d-key { color: var(--blue); font-weight: 600; font-size: 12.5px; }
+.d-title { font-size: 22px; letter-spacing: -.1px; margin: 4px 0 14px; }
+.field { background: transparent; border-color: var(--edge2); padding: 2px 11px; }
+section > h3 { color: var(--faint); font-size: 11px; }
+.box { background: var(--bg); border-color: var(--edge); border-radius: 12px; padding: 6px 24px; }
+.comment { background: var(--bg); border-color: var(--edge); }
+.pr-link { background: var(--bg); }
+.actions { background: linear-gradient(transparent, var(--pane) 30%); }
+.act { background: var(--card); border-color: var(--edge2); border-radius: 9px; font-size: 13px; padding: 7px 13px; }
+.act.primary { background: var(--accent-bg); border-color: var(--accent-edge); color: #cfe0ff; }
+
+/* the conversation */
+.chat .turns { gap: 12px; }
+.msg { border-radius: 16px; padding: 7px 18px; font-size: 14.5px; }
+.msg.deputy { background: var(--card); border: 0; border-bottom-left-radius: 6px; }
+.msg.you { background: var(--accent-bg); border: 0; border-bottom-right-radius: 6px; }
+.msg.routine { background: transparent; border: 1px dashed var(--edge2); border-radius: 999px; padding: 2px 14px; }
+.m-at { font-size: 10.5px; }
+.tools { background: transparent; border-left: 2px solid var(--edge2); padding: 0 0 0 10px; margin-left: 8px; font-size: 11.5px; }
+.composer { background: var(--pane); border-top: 0; padding: 10px 36px 18px; }
+.composer .c-row { background: var(--card); border: 1px solid var(--edge2); border-radius: 14px; padding: 6px 6px 6px 4px; align-items: flex-end; }
+.composer .c-row:focus-within { border-color: var(--accent-edge); }
+.composer textarea { background: transparent; border: 0; min-height: 46px; padding: 8px 12px; }
+.composer .act { border: 0; background: transparent; }
+.composer .act.primary { background: var(--accent-bg); }
+
+/* a heading inside a message is a bold line, not a page title */
+.m-body h1, .m-body h2, .m-body h3, .m-body h4 { font-size: 15px; line-height: 1.6; margin: 10px 0 4px; }
+
+/* quick */
+.quick { padding: 24px 28px; gap: 24px; background: var(--pane); }
+#q-text { background: var(--bg); border-color: var(--edge); border-radius: 14px; padding: 16px 18px; }
+#q-answer { background: var(--bg); border-color: var(--edge); border-radius: 14px; }
+#q-ins { background: var(--bg); border-radius: 10px; }
+.q-acts .act { padding: 6px 12px; }
+
+/* the line along the bottom: where you are and the keys that matter now */
+#bar { display: flex; gap: 18px; align-items: center; padding: 5px 16px; border-top: 1px solid var(--edge); background: var(--bg); color: var(--faint); font-size: 11.5px; }
+#bar b { color: var(--dim); font-weight: 600; } #bar kbd { font: 11px "DejaVu Sans Mono", monospace; color: var(--dim); background: var(--pane); border: 1px solid var(--edge); border-radius: 4px; padding: 0 4px; }
+#bar .sp { flex: 1; }
+
+/* ============== v3: the rail, session rings, quick history */
+body { flex-direction: row; }
+#app { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#rail { width: 74px; flex: none; background: #0a0c0f; border-right: 1px solid var(--edge); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0 10px; }
+.rd { position: relative; background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; width: 100%; color: var(--faint); }
+.rd::before { content: ""; position: absolute; left: 0; top: 14px; height: 0; width: 4px; border-radius: 0 4px 4px 0; background: var(--fg); transition: height .15s, top .15s; }
+.rd:hover::before { height: 12px; top: 18px; }
+.rd.on::before { height: 34px; top: 5px; }
+.rd .av { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font: 700 16px "Inter", "Noto Sans", sans-serif;
+  color: #0b0d10; background: var(--c); opacity: .55; transition: border-radius .15s, opacity .15s; position: relative; }
+.rd:hover .av, .rd.on .av { opacity: 1; border-radius: 12px; }
+.rd .av::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--green); border: 3px solid #0a0c0f; }
+.rd .av.down::after { background: var(--red); }
+.rd .nm { font-size: 10.5px; max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd.on .nm { color: var(--fg); }
+.rd .bd { position: absolute; top: 0; right: 10px; background: var(--orange); color: #1a1205; font: 700 10.5px "Inter", sans-serif; border-radius: 9px; min-width: 18px; padding: 1px 5px; border: 2px solid #0a0c0f; }
+.rail-sp { flex: 1; }
+.rail-keys kbd { font: 11px "DejaVu Sans Mono", monospace; color: var(--faint); border: 1px solid var(--edge); border-radius: 4px; padding: 0 5px; }
+.dep { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
+
+/* sessions: the id in a ring of its state */
+.srow { display: flex; gap: 12px; align-items: flex-start; }
+.sbody { flex: 1; min-width: 0; }
+.srow .r1 .title { font-size: 14px; }
+.srow .r2, .srow .r3 { margin-left: 0; }
+.sav { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font: 600 12px "DejaVu Sans Mono", monospace;
+  background: var(--card); color: var(--dim); box-shadow: inset 0 0 0 2px var(--edge2); margin-top: 1px; }
+.sav.free { box-shadow: inset 0 0 0 2px #3f6b37; color: var(--green); }
+.sav.busy { box-shadow: inset 0 0 0 2px var(--orange); color: var(--orange); animation: ring 1.6s ease-in-out infinite; }
+.sav.down { box-shadow: inset 0 0 0 2px #6b2f35; color: var(--red); }
+.row.on .sav.idle { color: var(--fg); box-shadow: inset 0 0 0 2px var(--accent-edge); }
+@keyframes ring { 50% { box-shadow: inset 0 0 0 2px var(--orange), 0 0 0 4px rgba(245, 166, 91, .14); } }
+.qav { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--accent-bg); color: var(--blue); font: 700 13px "Inter", "Vazirmatn", sans-serif; }
+
+/* quick: text, what to do, then the answer, stacked beside its history */
+body.quick-on #list { display: block; }
+.quick.stack { display: flex; flex-direction: column; gap: 12px; padding: 22px 30px 20px; height: 100%; }
+.quick.stack .q-in { flex: 1.1; } .quick.stack .q-out { flex: 1; }
+.quick.stack #q-text { min-height: 140px; }
+.q-acts .act { display: inline-flex; gap: 6px; align-items: center; }
 </style>
 </head>
 <body>
+<nav id="rail"></nav>
+<div id="app">
 <header>
-  <button class="tab" data-tab="jira">Jira <span class="n" id="n-jira">0</span><kbd>1</kbd></button>
-  <button class="tab" data-tab="activity">Activity <span class="n" id="n-activity">0</span><kbd>2</kbd></button>
-  <button class="tab" data-tab="github">GitHub <span class="n" id="n-github">0</span><kbd>3</kbd></button>
-  <button class="tab" data-tab="mail">Mail <span class="n" id="n-mail">0</span><kbd>4</kbd></button>
-  <button class="tab" data-tab="sessions">Sessions <span class="n" id="n-sessions">0</span><kbd>5</kbd></button>
-  <span id="deps" title="Which Deputy (d)"></span>
+  <button class="tab" data-tab="sessions" title="Sessions (1)" aria-label="Sessions"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z"/><path d="M9 10.5h7M9 14h4"/></svg><span class="n" id="n-sessions"></span></button>
+  <button class="tab" data-tab="quick" title="Quick (2)" aria-label="Quick"><svg viewBox="0 0 24 24"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/></svg></button>
+  <button class="tab" data-tab="jira" title="Jira (3)" aria-label="Jira"><svg viewBox="0 0 24 24" class="fill"><path d="M11.571 11.513H0a5.218 5.218 0 0 0 5.232 5.215h2.13v2.057A5.215 5.215 0 0 0 12.575 24V12.518a1.005 1.005 0 0 0-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 0 0 5.215 5.214h2.129v2.058a5.218 5.218 0 0 0 5.215 5.214V6.758a1.001 1.001 0 0 0-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 0 0 5.215 5.215h2.129v2.057A5.215 5.215 0 0 0 24 12.483V1.005A1.001 1.001 0 0 0 23.013 0Z"/></svg><span class="n" id="n-jira"></span></button>
+  <button class="tab" data-tab="activity" title="Activity (4)" aria-label="Activity"><svg viewBox="0 0 24 24"><path d="M2.5 12H7l3-8 4.5 16 3-8h4"/></svg><span class="n" id="n-activity"></span></button>
+  <button class="tab" data-tab="github" title="GitHub (5)" aria-label="GitHub"><svg viewBox="0 0 24 24" class="fill"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg><span class="n" id="n-github"></span></button>
+  <button class="tab" data-tab="mail" title="Mail (6)" aria-label="Mail"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="m3.5 7 8.5 6.5L20.5 7"/></svg><span class="n" id="n-mail"></span></button>
   <input id="filter" placeholder="Filter…   /" autocomplete="off">
   <span class="spacer"></span>
   <span id="errors"></span>
   <span id="fresh"></span>
-  <button class="icon-btn" id="refresh" title="Ask every Deputy again">↻</button>
+  <button class="icon-btn" id="refresh" title="Ask every Deputy again (r)">↻</button>
+  <button class="icon-btn" id="keys" title="Keys (?)">?</button>
 </header>
 <div class="panes">
   <div id="list"></div>
   <div id="detail"><div class="loading">Pick a row.</div></div>
+</div>
+<footer id="bar"></footer>
 </div>
 <div id="composer"><div class="sheet">
   <h2 id="c-title"></h2>
   <div class="sub" id="c-sub"></div>
   <div class="sessions" id="c-sessions"></div>
   <textarea id="c-text" dir="auto"></textarea>
-  <div class="row-end"><span class="hint">Ctrl+Enter sends · Esc goes back</span>
+  <div class="row-end"><span class="hint">Ctrl+Enter sends · ⌥←/→ or ⌥1…9 picks the session · Esc goes back</span>
     <button class="act" id="c-cancel">Cancel</button><button class="act primary" id="c-send">Send</button></div>
 </div></div>
+<div id="help"></div>
 <div id="toast"></div>
 <script>
 "use strict";
 // #<token> or #<token>/<tab>: the window opens on Jira, a test on any tab
 const [TOKEN, TAB0] = location.hash.slice(1).split("/");
+const TABS = ["sessions", "quick", "jira", "activity", "github", "mail"];
+// What is typed stays typed: every box keeps its words in localStorage (the
+// window's own Chromium profile), so closing glance mid-sentence loses
+// nothing, and reopening it lands on the tab and row it was closed on.
+const store = {
+  get: (k, d) => { try { const v = localStorage.getItem("glance:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: (k, v) => { try { if (v === "" || v == null || (Array.isArray(v) && !v.length)) localStorage.removeItem("glance:" + k); else localStorage.setItem("glance:" + k, JSON.stringify(v)); } catch (e) {} },
+};
+const LAST = store.get("last", {});
 const $ = s => document.querySelector(s);
 const unent = s => { const t = document.createElement("textarea"); t.innerHTML = s || ""; return t.value; };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const TABS = ["jira", "activity", "github", "mail", "sessions"];
-// which Deputy's rows show, "" for all of them; kept for the next opening
-let only = localStorage.getItem("glance.only") || "";
-let feed = {}, tab = TABS.includes(TAB0) ? TAB0 : "jira", rows = [], sel = 0, det = null, pick = null, showTimer = null;
+let feed = {}, tab = TABS.includes(TAB0) ? TAB0 : TABS.includes(LAST.tab) ? LAST.tab : "sessions", sess = null, convo = null, convoTimer = null, rows = [], sel = 0, det = null, pick = null, showTimer = null;
 
 async function api(path, body) {
   const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Glance-Token": TOKEN, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -189,8 +378,8 @@ function ticketRow(t, dname, activity) {
   return {
     dname, kind: "jira", a: t.key, url: t.url, text: [t.key, t.title, t.status, t.assignee, t.reporter, t.what, t.by].join(" "),
     html: `<div class="r1"><span class="ic">${activity ? "↺" : "◆"}</span><span class="key">${esc(t.key)}</span><span class="title" dir="auto">${esc(t.title)}</span><span class="when">${ago(activity ? t.at : t.updated)}</span></div>
-      <div class="r2">${chip(t.status, STATUS[t.category])}${chip(t.type)}${prio}${prs}${t.comments ? `<span>💬 ${t.comments}</span>` : ""}
-        <span>by <span class="who">${esc(t.reporter || "?")}</span> → ${t.assignee ? `<span class="who">${esc(t.assignee)}</span>` : `<span class="t-faint">nobody</span>`}</span>
+      <div class="r2">${chip(t.status, STATUS[t.category])}${t.type && t.type !== "Task" ? chip(t.type) : ""}${(t.priority || "").toLowerCase() === "medium" ? "" : prio}${prs}${t.comments ? `<span>💬 ${t.comments}</span>` : ""}
+        <span>${t.reporter && t.reporter === t.assignee ? `<span class="who">${esc(first(t.assignee))}</span>` : `<span class="who">${esc(first(t.reporter) || "?")}</span> → ${t.assignee ? `<span class="who">${esc(first(t.assignee))}</span>` : `<span class="t-faint">nobody</span>`}`}</span>
         <span class="t-faint">opened ${ago(t.created)}</span>${(t.labels || []).slice(0, 3).map(l => chip(l)).join("")}${dtag(dname)}</div>
       ${what ? `<div class="r3">${what}</div>` : ""}`
   };
@@ -230,41 +419,332 @@ function mailRow(m, dname) {
   };
 }
 
-// A session itself: the feed already holds all there is to show of it.
-const stateOf = x => !x.running ? ["off", "t-faint", ""] : x.busy ? ["busy", "busy", "orange"] : x.free ? ["free", "good", "green"] : ["idle", "quiet", ""];
-function sessionRow(x, dname, web) {
-  const last = (x.last || "").replace(/[*`#]/g, "").replace(/\s+/g, " ").slice(0, 240);
+// ------------------------------------------------------------ sessions
+function state(x) {
+  if (!x.running) return ["■", "t-red", "stopped"];
+  if (x.busy) return ["●", "t-orange", "working"];
+  if (x.free) return ["●", "t-green", "free"];
+  return ["○", "t-faint", "idle"];
+}
+function sessionRow(x, dname) {
+  const [, , word] = state(x);
+  const st = !x.running ? "down" : x.busy ? "busy" : x.free ? "free" : "idle";
+  const who = x.who === "you" ? "you · " : "";
+  const title = x.title || (x.free ? "free, nothing said yet" : x.note || "");
   return {
-    dname, kind: "session", a: x.id, s: x, url: web ? `${web}/chats/${encodeURIComponent(x.id)}` : `session:${dname}/${x.id}`,
-    text: [x.id, x.title, x.note, x.last, dname].join(" "),
-    html: `<div class="r1"><span class="ic">${x.busy ? "●" : "○"}</span><span class="key">${esc(x.id)}</span><span class="title" dir="auto">${esc(x.title || x.note || "(no title)")}</span><span class="when">${ago(x.at)}</span></div>
-      <div class="r2">${chip(stateOf(x)[0], stateOf(x)[2])}${dtag(dname)}${x.note && x.title ? `<span class="t-faint" dir="auto">${esc(x.note)}</span>` : ""}</div>
-      ${last ? `<div class="r3"><span class="who">${esc(x.who || "")}</span><span class="what t-faint" dir="auto">${esc(last)}</span></div>` : ""}`,
-    unread: x.running
+    dname, kind: "session", a: x.id, url: "", sid: x.id, text: [x.id, x.title, x.note, x.last].join(" "),
+    html: `<div class="srow"><span class="sav ${st}" title="${word}">${esc(x.id)}</span><div class="sbody">
+      <div class="r1"><span class="title ${x.title ? "" : "t-faint"}" dir="auto">${esc(title)}</span><span class="when">${st === "busy" ? `<span class="t-orange">working</span>` : ago(x.at)}</span></div>
+      ${x.last ? `<div class="r3"><span class="what" dir="auto"><span class="t-faint">${who}</span>${esc(x.last.replace(/\*\*|`|^#+ /gm, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " "))}</span></div>` : ""}
+    </div></div>`
   };
 }
 
-const dtag = d => Object.keys(feed.deputies || {}).length > 1 ? `<span class="dep">${esc(d)}</span>` : "";
+function renderConvo(r, d, keepPlace) {
+  const box = $("#detail");
+  const nearEnd = !keepPlace || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const dk = "reply:" + rkey(r);
+  const hadFocus = document.activeElement && document.activeElement.id === "reply";
+  const st = (d.fields || [])[0] || {};
+  const turns = (d.turns || []).map(t => {
+    if (t.compacted) return `<div class="seam"><span>${t.text === "/clear" ? "cleared" : "context compacted"} · ${ago(t.at)}</span></div>`;
+    const tools = t.tools ? `<div class="tools">⚙ ${t.tools} tool call${t.tools > 1 ? "s" : ""}${(t.using || []).length ? " · " + esc(t.using.join(", ")) : ""}</div>` : "";
+    if (!t.text) return tools;
+    // a routine's instructions arrive as a message of mine: one line that
+    // opens on a click
+    const routine = t.who === "you" && /\[Deputy routine: ([^\]]+)\]/.exec(t.text || "");
+    if (routine) return `${tools}<div class="msg you routine long"><div class="r-name">⟳ routine: ${esc(routine[1])} · ${ago(t.at)}</div><div class="m-body">${t.html}</div></div>`;
+    // a long message of mine is folded
+    const long = t.who === "you" && (t.text || "").length > 700 ? " long" : "";
+    return `${tools}<div class="msg ${t.who}${long}"><div class="m-body">${t.html}</div><div class="m-at">${t.who === "you" ? "you" : "deputy"} · ${ago(t.at)}</div></div>`;
+  }).join("");
+  const working = st.value === "working" ? `<div class="msg deputy typing"><span></span><span></span><span></span></div>` : "";
+  box.innerHTML = `<div class="inner chat">
+      <div class="d-key">${esc(r.dname)} · ${esc(d.key)}</div><div class="d-title" dir="auto">${esc(d.title)}</div>
+      <div class="fields">${(d.fields || []).map(f => `<span class="field"><span class="l">${esc(f.label)}</span><span class="${esc(f.tone || "")}">${esc(f.value)}</span></span>`).join("")}</div>
+      <div class="turns">${turns || `<div class="empty">Nothing said yet.</div>`}${working}</div>
+    </div>
+    <div class="composer"><div class="files" id="files"></div>
+      <div class="c-row"><textarea id="reply" dir="auto" placeholder="Write to ${esc(d.key)}…   Ctrl+Enter sends · ⌥A attaches (or paste a picture) · Esc leaves"></textarea>
+      <button class="act" id="attach" title="Attach a file (⌥A)">📎</button><button class="act primary" id="reply-send">Send</button></div></div>`;
+  $("#reply").value = store.get(dk, "");
+  $("#reply").oninput = e => store.set(dk, e.target.value);
+  $("#reply").onpaste = e => { const fs = [...(e.clipboardData || {}).files || []]; if (fs.length) { e.preventDefault(); fs.forEach(f => attach(r, f)); } };
+  $("#attach").onclick = () => pickFiles(r);
+  const comp = box.querySelector(".composer");
+  comp.ondragover = e => { e.preventDefault(); comp.classList.add("drop"); };
+  comp.ondragleave = () => comp.classList.remove("drop");
+  comp.ondrop = e => { e.preventDefault(); comp.classList.remove("drop"); [...e.dataTransfer.files].forEach(f => attach(r, f)); };
+  drawFiles(r);
+  if (hadFocus) { const t = $("#reply"); t.focus(); t.selectionStart = t.selectionEnd = t.value.length; }
+  $("#reply-send").onclick = reply;
+  fixBlocks(box);
+  if (nearEnd) box.scrollTop = box.scrollHeight;
+}
 
-const shown = () => Object.entries(feed.deputies || {}).filter(([d]) => !only || d === only);
-// Two Deputies on one GitHub account both report the same PRs: a row another
-// Deputy already gave is left out, or every PR would be there twice.
-function github() {
-  const from = {}, out = [];
-  for (const [d, f] of shown()) for (const g of f.github || []) {
-    const k = g.url + (g.number ? "" : g.thread || g.title);
-    if ((from[k] = from[k] || d) === d) out.push([d, g]);
+// The conversation open on the right is asked again every few seconds, more
+// often while the session works, and drawn again only when it changed.
+// The list is drawn again every 5 s, so the row is found by its name, not
+// held: the object from before the redraw is gone.
+const rkey = r => r ? r.dname + "/" + r.kind + "/" + r.a : "";
+const still = r => tab === "sessions" && rkey(rows[sel]) === rkey(r);
+function followConvo(r) {
+  clearTimeout(convoTimer);
+  if (!still(r)) return;
+  const busy = det && (det.fields || [])[0] && det.fields[0].value === "working";
+  convoTimer = setTimeout(async () => {
+    if (!still(r)) return;
+    try {
+      const d = await api(`/api/show?d=${encodeURIComponent(r.dname)}&kind=session&a=${encodeURIComponent(r.a)}`);
+      if (!still(r)) return;
+      const sig = JSON.stringify([d.fields, (d.turns || []).map(t => [t.at, t.tools, (t.text || "").length])]);
+      if (sig !== convo) { convo = sig; det = d; renderConvo(r, d, true); }
+    } catch (e) {}
+    followConvo(r);
+  }, busy ? 2500 : 6000);
+}
+
+// ------------------------------------------------------------- files
+// A file is handed to the Deputy the moment it is attached (`deputy glance
+// upload` keeps it among the attachments) and the message carries its path,
+// as Deputy's own page does. The list is kept with the draft.
+function pickFiles(r) {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.multiple = true;
+  inp.onchange = () => [...inp.files].forEach(f => attach(r, f));
+  inp.click();
+}
+async function attach(r, f) {
+  const k = "files:" + rkey(r), name = f.name && f.name !== "image.png" ? f.name : `picture-${Date.now()}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`;
+  const list = store.get(k, []);
+  list.push({ name, up: true }); store.set(k, list); drawFiles(r);
+  try {
+    const res = await fetch(`/api/upload?d=${encodeURIComponent(r.dname)}&name=${encodeURIComponent(name)}`, { method: "POST", headers: { "X-Glance-Token": TOKEN }, body: f });
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || res.status);
+    const now = store.get(k, []), it = now.find(x => x.name === name && x.up);
+    if (it) { delete it.up; it.path = j.path; }
+    store.set(k, now);
+  } catch (e) {
+    toast(name + ": " + e.message, true);
+    store.set(k, store.get(k, []).filter(x => !(x.name === name && x.up)));
   }
-  return out;
+  drawFiles(r);
+}
+function drawFiles(r) {
+  const el = $("#files");
+  if (!el || rkey(rows[sel]) !== rkey(r)) return;
+  const list = store.get("files:" + rkey(r), []);
+  el.innerHTML = list.map((x, i) => `<span class="file ${x.up ? "up" : ""}">${/\.(png|jpe?g|gif|webp)$/i.test(x.name) ? "🖼" : "📄"} ${esc(x.name)}${x.up ? " · uploading…" : ""}<button data-rm="${i}" title="remove">×</button></span>`).join("");
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => dropFile(r, +b.dataset.rm));
+}
+function dropFile(r, i) {
+  const k = "files:" + rkey(r), list = store.get(k, []);
+  list.splice(i < 0 ? list.length - 1 : i, 1); store.set(k, list); drawFiles(r);
+}
+
+async function reply() {
+  const r = rows[sel], box = $("#reply");
+  if (!r || r.kind !== "session" || !box) return;
+  const text = box.value.trim(), fk = "files:" + rkey(r), list = store.get(fk, []);
+  if (list.some(x => x.up)) return toast("Still uploading", true);
+  const files = list.map(x => x.path).filter(Boolean);
+  if (!text && !files.length) return;
+  $("#reply-send").disabled = true;
+  try {
+    await api("/api/send", { d: r.dname, session: r.a, text, files });
+    box.value = ""; store.set("reply:" + rkey(r), ""); store.set(fk, []); drawFiles(r);
+    const t = $(".turns");
+    t.insertAdjacentHTML("beforeend", `<div class="msg you pending"><div class="m-body"><p dir="auto">${esc(text).replace(/\n/g, "<br>")}</p>${files.map(f => `<p class="t-faint">📎 ${esc(f.split("/").pop())}</p>`).join("")}</div><div class="m-at">sending…</div></div>`);
+    $("#detail").scrollTop = $("#detail").scrollHeight;
+    convo = null; det.fields = [{ label: "State", value: "working", tone: "busy" }];
+    followConvo(r);
+  } catch (e) { toast(e.message, true); }
+  finally { const b = $("#reply-send"); if (b) b.disabled = false; }
+}
+
+async function loadSessions() {
+  try { sess = await api("/api/sessions"); if (tab === "sessions") draw(true); else counts(); } catch (e) {}
+}
+
+// ------------------------------------------------------------- quick
+// One-off jobs on a piece of text, done by a Deputy with no session taken
+// (`deputy glance ask`): what Samwise was for, without leaving the keyboard.
+const QUICK = [["summarise", "Summarise"], ["fix", "Fix grammar"], ["improve", "Make it better"], ["shorter", "Shorter"],
+               ["english", "English"], ["persian", "فارسی"], ["reply", "Draft a reply"], ["explain", "Explain"]];
+let quickBusy = false;
+// A Persian sentence that opens with an English word (Kubernetes, PR) is
+// still Persian: dir="auto" goes by the first letter and gets it backwards.
+// Count instead: more Persian letters than half the Latin ones is right to left.
+function dirOf(t) {
+  const fa = (t.match(/[\u0600-\u06FF]/g) || []).length, en = (t.match(/[A-Za-z]/g) || []).length;
+  return fa > en * 0.5 ? "rtl" : "ltr";
+}
+function setAnswer(t) {
+  const el = $("#q-answer");
+  el.innerHTML = (t || "").split(/\n{2,}/).map(p => `<p dir="${dirOf(p)}">${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+  el.dataset.text = t || "";
+}
+// every block the page marked dir="auto" gets the counted direction instead
+const fixBlocks = root => root && root.querySelectorAll('[dir="auto"]').forEach(e => { if (e.tagName !== "TEXTAREA" && e.tagName !== "INPUT") e.dir = dirOf(e.textContent); });
+const fixDir = el => { el.dir = el.value.trim() ? dirOf(el.value) : "auto"; };
+const QICON = { summarise: "≡", fix: "✓", improve: "✦", shorter: "↧", english: "EN", persian: "فا", reply: "↩", explain: "?", custom: "›" };
+const qhist = () => store.get("quick:hist", []);
+function quickRows() {
+  const q = $("#filter").value.trim().toLowerCase();
+  return qhist().filter(h => !q || (h.label + " " + h.text + " " + h.answer).toLowerCase().includes(q)).map(h => ({
+    kind: "quick", a: h.id, dname: h.by, url: "", h, text: h.label,
+    html: `<div class="srow"><span class="qav">${esc(QICON[h.action] || "›")}</span><div class="sbody">
+      <div class="r1"><span class="title" dir="auto">${esc(h.label)}</span><span class="when">${ago(h.at)}</span></div>
+      <div class="r3"><span class="what" dir="${dirOf(h.text)}">${esc(h.text.replace(/\s+/g, " "))}</span></div>
+      <div class="r3"><span class="what t-faint" dir="${dirOf(h.answer)}">→ ${esc(h.answer.replace(/\s+/g, " "))}</span></div>
+      ${shown().length > 1 || names().length > 1 ? `<div class="r2">${dtag(h.by)}</div>` : ""}</div></div>`
+  }));
+}
+function loadQuick(h) {
+  renderQuick(false);
+  $("#q-text").value = h.text; fixDir($("#q-text")); setAnswer(h.answer); $("#q-what").textContent = h.label;
+  store.set("quick:text", h.text); store.set("quick:answer", h.answer); store.set("quick:what", h.label);
+}
+function newQuick() {
+  renderQuick(false);
+  for (const id of ["q-text", "q-ins"]) $("#" + id).value = "";
+  setAnswer(""); fixDir($("#q-text")); $("#q-what").textContent = "Answer";
+  for (const k of ["text", "ins", "answer", "what"]) store.set("quick:" + k, "");
+  sel = -1; document.querySelectorAll(".row").forEach(el => el.classList.remove("on"));
+  $("#q-text").focus();
+}
+function renderQuick(focus) {
+  const box = $("#detail");
+  if (!$("#q-text")) {
+    box.innerHTML = `<div class="quick stack">
+      <div class="q-in">
+        <textarea id="q-text" dir="auto" placeholder="Paste or write the text…"></textarea>
+        <div class="q-acts">${QUICK.map(([a, l], i) => `<button class="act" data-q="${a}"><bdi>${esc(l)}</bdi><kbd>⌥${i + 1}</kbd></button>`).join("")}</div>
+        <div class="q-custom"><input id="q-ins" dir="auto" placeholder="Or say what to do with it, then Enter…" autocomplete="off"><button class="act" data-q="custom">Run<kbd>↵</kbd></button></div>
+      </div>
+      <div class="q-out">
+        <div class="q-head"><span id="q-what">Answer</span><span class="t-faint">· by <span id="q-by"></span></span><span class="spacer"></span>
+          <button class="act" id="q-copy">Copy<kbd>⌥C</kbd></button><button class="act" id="q-use">Work on it again<kbd>⌥U</kbd></button></div>
+        <div id="q-answer" dir="auto"></div>
+      </div></div>`;
+    $("#q-text").value = store.get("quick:text", "");
+    $("#q-ins").value = store.get("quick:ins", "");
+    setAnswer(store.get("quick:answer", ""));
+    $("#q-what").textContent = store.get("quick:what", "Answer");
+    $("#q-by").textContent = curDep();
+    $("#q-text").oninput = e => { store.set("quick:text", e.target.value); fixDir(e.target); };
+    fixDir($("#q-text"));
+    $("#q-ins").oninput = e => store.set("quick:ins", e.target.value);
+    box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => quick(b.dataset.q));
+    $("#q-copy").onclick = copyAnswer; $("#q-use").onclick = useAnswer;
+  }
+  if (focus) $("#q-text").focus();
+}
+async function quick(action) {
+  if (quickBusy) return;
+  const text = $("#q-text").value, ins = $("#q-ins").value.trim();
+  if (action === "custom" && !ins) return $("#q-ins").focus();
+  if (action !== "custom" && !text.trim()) return toast("Nothing to work on", true);
+  const label = action === "custom" ? ins : QUICK.find(q => q[0] === action)[1];
+  quickBusy = true;
+  $("#q-what").textContent = label + " · asking…";
+  $(".q-out").classList.add("busy");
+  try {
+    const r = await api("/api/ask", { d: curDep(), action, text, instruction: ins });
+    setAnswer(r.answer);
+    $("#q-what").textContent = label;
+    store.set("quick:answer", r.answer); store.set("quick:what", label);
+    const h = { id: Date.now().toString(36), at: new Date().toISOString(), action, label, text, answer: r.answer, by: r.by };
+    store.set("quick:hist", [h, ...qhist()].slice(0, 40));
+    sel = 0; draw();
+  } catch (e) { $("#q-what").textContent = label; toast(e.message, true); }
+  finally { quickBusy = false; $(".q-out").classList.remove("busy"); }
+}
+async function copyAnswer() {
+  const t = $("#q-answer").dataset.text;
+  if (!t) return;
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); }
+  toast("Copied");
+}
+function useAnswer() {
+  const t = $("#q-answer").dataset.text;
+  if (!t) return;
+  $("#q-text").value = t; fixDir($("#q-text")); store.set("quick:text", t); $("#q-text").focus();
+}
+
+const dtag = d => shown().length > 1 ? `<span class="dep" style="--c:${depColor(d)}">${esc(d)}</span>` : "";
+
+// ------------------------------------------------------------ deputies
+// glance looks at one Deputy at a time, the way a desktop shows one
+// workspace: its sessions, its Quick answers, its Jira and mail. There
+// is no "all": home and work are read apart, never mixed. d and D step
+// through them, and the choice is kept.
+let dep = store.get("deputy", "");
+const names = () => Object.keys(feed.deputies || {});
+const curDep = () => names().includes(dep) ? dep : names()[0] || "";
+const shown = () => Object.entries(feed.deputies || {}).filter(([d]) => d === curDep());
+const DEPC = ["#5fd7d7", "#c792ea", "#f0c674", "#7aa7ff", "#a3d977", "#f78c6c"];
+const depColor = d => DEPC[Math.max(0, names().indexOf(d)) % DEPC.length];
+// The rail: one button per Deputy, the way a chat app lists its servers.
+// The ring says whether it answers, the badge how many sessions are working.
+function drawRail() {
+  const ns = names(), cur = curDep();
+  const item = d => {
+    const f = (feed.deputies || {})[d] || {}, down = f.unreachable || (sess && sess[d] && sess[d].error);
+    const list = (sess && Array.isArray(sess[d]) ? sess[d] : f.sessions) || [];
+    const busy = list.filter(x => x.busy).length;
+    return `<button class="rd ${d === cur ? "on" : ""}" data-dep="${esc(d)}" title="${esc(d)}${down ? ": unreachable, " + esc(String(down)) : `: ${list.length} sessions, ${busy} working`}">
+      <span class="av ${down ? "down" : ""}" style="--c:${depColor(d)}">${esc(d.slice(0, 1).toUpperCase())}</span>
+      ${busy ? `<span class="bd">${busy}</span>` : ""}<span class="nm">${esc(d)}</span></button>`;
+  };
+  $("#rail").innerHTML = ns.map(item).join("") +
+    `<span class="rail-sp"></span>
+     <span class="rail-keys"><kbd>d</kbd></span>`;
+  $("#rail").querySelectorAll("[data-dep]").forEach(b => b.onclick = () => goDep(b.dataset.dep));
+}
+function goDep(d) {
+  dep = d; store.set("deputy", d);
+  clearTimeout(convoTimer); sel = 0; draw();
+  if (tab === "quick") { $("#q-by").textContent = curDep(); return; }
+  select(0, true);
+}
+function stepDep(n) {
+  const opts = names();
+  if (opts.length < 2) return toast("Only one Deputy: add one to ~/.config/glance/deputies");
+  goDep(opts[(opts.indexOf(curDep()) + n + opts.length) % opts.length]);
 }
 
 function build() {
   const out = [];
-  if (tab === "github") github().forEach(([d, g], i) => out.push([String(1e6 - i), prRow(g, d)]));
+  // Sessions keep their places: each Deputy in the order glance/deputies
+  // names them, main first, then s1, s2 … s10 as numbers count, then the
+  // rest by name. A list that reorders itself by who spoke last is one the
+  // eye cannot find anything in twice.
+  if (tab === "quick") { rows = quickRows(); return; }
+  if (tab === "sessions") {
+    const q = $("#filter").value.trim().toLowerCase(), byId = (a, b) =>
+      (b.id === "main") - (a.id === "main") || a.id.localeCompare(b.id, undefined, { numeric: true });
+    const many = shown().length > 1;
+    rows = [];
+    for (const [d, f] of shown()) {
+      const list = (sess && Array.isArray(sess[d]) ? sess[d] : (f.sessions || [])).slice().sort(byId);
+      let first = true;
+      for (const x of list) {
+        const r = sessionRow(x, d);
+        if (q && !r.text.toLowerCase().includes(q)) continue;
+        if (many && first) r.head = d + (sess && sess[d] && sess[d].error ? " · unreachable" : "");
+        first = false;
+        rows.push(r);
+      }
+    }
+    return;
+  }
   for (const [d, f] of shown()) {
     if (tab === "jira") (f.jira || []).forEach(t => out.push([t.updated, ticketRow(t, d, false)]));
     if (tab === "activity") (f.activity || []).forEach(t => out.push([t.at, ticketRow(t, d, true)]));
-    if (tab === "sessions") (f.sessions || []).forEach(x => out.push([(x.running ? "1" : "0") + (x.at || ""), sessionRow(x, d, f.web)]));
+    if (tab === "github") (f.github || []).forEach((g, i) => out.push([String(1e6 - i), prRow(g, d)]));
     if (tab === "mail") (f.mail || []).forEach(m => out.push([m.date, mailRow(m, d)]));
   }
   out.sort((a, b) => (b[0] || "").localeCompare(a[0] || ""));
@@ -273,44 +753,60 @@ function build() {
 }
 
 function counts() {
-  const n = { jira: 0, activity: 0, github: 0, mail: 0, sessions: 0 };
-  const names = Object.keys(feed.deputies || {});
-  $("#deps").innerHTML = names.length < 2 ? "" : ["", ...names].map(d => `<button data-dep="${esc(d)}" class="${d === only ? "on" : ""}">${esc(d || "All")}${d && feed.deputies[d].unreachable ? ` <span class="down">⚠</span>` : ""}</button>`).join("");
-  n.github = github().filter(([, g]) => g.unread || g.kind === "review").length;
+  const n = { sessions: 0, jira: 0, activity: 0, github: 0, mail: 0 };
+  for (const [d, f] of shown()) {
+    const list = sess && Array.isArray(sess[d]) ? sess[d] : (f.sessions || []);
+    n.sessions += list.filter(x => x.busy).length;
+  }
   for (const [, f] of shown()) {
-    n.sessions += (f.sessions || []).filter(x => x.running).length;
     n.jira += (f.jira || []).length; n.activity += (f.activity || []).length;
+    n.github += (f.github || []).filter(g => g.unread || g.kind === "review").length;
     n.mail += (f.mail || []).filter(m => m.unread).length;
   }
-  for (const k in n) $("#n-" + k).textContent = n[k];
+  for (const k in n) $("#n-" + k).textContent = n[k] || "";
   const age = (Date.now() / 1000 - (feed.at || 0));
   $("#fresh").textContent = feed.at ? (age < 60 ? "updated just now" : `updated ${Math.floor(age / 60)} min ago`) : "";
   const errs = [];
-  for (const [d, f] of Object.entries(feed.deputies || {})) {
+  for (const [d, f] of shown()) {
     if (f.unreachable) errs.push(`${d}: ${f.unreachable}`);
     for (const [k, v] of Object.entries(f.errors || {})) errs.push(`${d} ${k}: ${v}`);
   }
-  $("#errors").textContent = errs.length ? "⚠ " + errs.join("; ") : "";
+  drawRail();
+  $("#errors").textContent = errs.length ? "⚠ " + shown().flatMap(([d, f]) => f.unreachable ? [d + " unreachable"] : Object.keys(f.errors || {})).join(", ") : "";
   $("#errors").title = errs.join("\n");
 }
 
+
+// the bottom line: the Deputy, the tab, and the keys that work here
+function drawBar() {
+  const k = (key, what) => `<span><kbd>${key}</kbd> ${what}</span>`;
+  const here = { sessions: [k("i", "write"), k("x", "unfold"), k("f", "links")], quick: [k("i", "write"), k("⌥1-8", "do"), k("⌥C", "copy"), k("n", "new")] }[tab]
+    || [k("o", "open"), k("s", "to a session"), k("f", "links")];
+  $("#bar").innerHTML = `<span><b style="color:${depColor(curDep())}">● ${esc(curDep() || "—")}</b> · ${esc(tab)}</span>${k("j/k", "move")}${k("1-6", "tabs")}${k("d", "deputy")}${here.join("")}<span class="sp"></span>${k("?", "all keys")}`;
+}
 function draw(keep) {
-  const was = rows[sel] && rows[sel].url;
-  if (only && !(feed.deputies || {})[only]) only = "";
-  build(); counts();
+  const was = rows[sel] && (rows[sel].url || rows[sel].dname + "/" + rows[sel].sid);
+  build(); counts(); drawBar();
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  if (keep && was) { const i = rows.findIndex(r => r.url === was); sel = i >= 0 ? i : Math.min(sel, rows.length - 1); }
-  $("#list").innerHTML = rows.length ? rows.map((r, i) => `<div class="row ${i === sel ? "on" : ""} ${r.unread === false ? "read" : ""}" data-i="${i}">${r.html}</div>`).join("") : `<div class="empty">Nothing here.</div>`;
+  document.body.classList.toggle("quick-on", tab === "quick");
+  if (keep && was) { const i = rows.findIndex(r => (r.url || r.dname + "/" + r.sid) === was); sel = i >= 0 ? i : Math.min(sel, rows.length - 1); }
+  setTimeout(() => fixBlocks($("#list")));
+  $("#list").innerHTML = rows.length ? rows.map((r, i) => `${r.head ? `<div class="grp">${esc(r.head)}</div>` : ""}<div class="row ${i === sel ? "on" : ""} ${r.unread === false ? "read" : ""}" data-i="${i}">${r.html}</div>`).join("") : `<div class="empty">Nothing here.</div>`;
 }
 
 function select(i, now) {
-  if (!rows.length) { det = null; clearTimeout(showTimer); $("#detail").innerHTML = `<div class="loading">Pick a row.</div>`; return; }
+  if (!rows.length) return;
   sel = Math.max(0, Math.min(rows.length - 1, i));
+  if (tab === "quick") {
+    document.querySelectorAll(".row").forEach(el => el.classList.toggle("on", +el.dataset.i === sel));
+    const el = document.querySelector(`.row[data-i="${sel}"]`); if (el) el.scrollIntoView({ block: "nearest" });
+    return loadQuick(rows[sel].h);
+  }
+  store.set("last", { tab, key: rkey(rows[sel]) });
   document.querySelectorAll(".row").forEach(el => el.classList.toggle("on", +el.dataset.i === sel));
   const el = document.querySelector(`.row[data-i="${sel}"]`);
   if (el) el.scrollIntoView({ block: "nearest" });
   clearTimeout(showTimer);
-  det = null; // or a key pressed before the new row is in would act on the last one
   showTimer = setTimeout(() => show(rows[sel]), now ? 0 : 180);
 }
 
@@ -318,17 +814,13 @@ function select(i, now) {
 async function show(r) {
   if (!r) return;
   if (r.kind === "url") { det = { title: r.text, url: r.url, suggest: [] }; renderDetail(r); return; }
-  if (r.kind === "session") {
-    const x = r.s, st = stateOf(x);
-    det = { key: x.id, title: x.title || x.note || x.id, url: r.url, suggest: [], body_html: x.last_html,
-      fields: [{ label: "Deputy", value: r.dname }, { label: "State", value: st[0], tone: st[1] }, { label: "Last word", value: x.at ? `${x.who || ""} ${ago(x.at)} ago` : "" }, { label: "About", value: x.title ? x.note : "" }] };
-    renderDetail(r); return;
-  }
   $("#detail").innerHTML = `<div class="loading">Asking ${esc(r.dname)}…</div>`;
   try {
     const d = await api(`/api/show?d=${encodeURIComponent(r.dname)}&kind=${r.kind}&a=${encodeURIComponent(r.a)}&b=${encodeURIComponent(r.b || "")}`);
-    if (rows[sel] !== r) return; // moved on while it was asked
-    det = d; renderDetail(r);
+    if (rkey(rows[sel]) !== rkey(r)) return; // moved on while it was asked
+    det = d;
+    if (r.kind === "session") { convo = null; renderConvo(r, d, false); followConvo(r); return; }
+    renderDetail(r);
   } catch (e) { $("#detail").innerHTML = `<div class="loading" style="color:var(--red)">${esc(e.message)}</div>`; }
 }
 
@@ -343,16 +835,17 @@ function renderDetail(r) {
   }
   const links = (d.links || []).map(l => `<a class="pr-link" href="${esc(l.url)}"><b>${esc((l.url.match(/\/([^/]+)\/pull\/(\d+)/) || []).slice(1).join("#") || "PR")}</b><span dir="auto">${esc(l.title)}</span><span class="st ${l.state === "merged" ? "good" : l.state === "declined" ? "bad" : "busy"}">${esc(l.state)}</span></a>`).join("");
   const comments = (d.comments || []).map(c => `<div class="comment"><div class="c-head"><span class="av">${esc((c.author || "?")[0])}</span><b>${esc(c.author)}</b><span class="t">${ago(c.at)} ago</span></div><div>${c.body_html || ""}</div></div>`).join("");
-  const acts = (/^https?:/.test(d.url || r.url) ? `<button class="act primary" data-act="open">Open in browser<kbd>o</kbd></button>` : "") +
+  const acts = `<button class="act primary" data-act="open">Open in browser<kbd>o</kbd></button>` +
     (d.suggest || []).map((s, i) => `<button class="act" data-act="s${i}">${esc(s.label)}<small>→ session</small><kbd>${i + 1 <= 9 ? "⌥" + (i + 1) : ""}</kbd></button>`).join("") +
-    (r.kind === "session" ? (r.s.running ? `<button class="act" data-act="own">Write to this session<kbd>s</kbd></button>` : "") : r.kind !== "url" ? `<button class="act" data-act="own">Something else…<small>→ session</small></button>` : "");
+    (r.kind !== "url" ? `<button class="act" data-act="own">Something else…<small>→ session</small><kbd>e</kbd></button>` : "");
   $("#detail").innerHTML = `<div class="inner">
       ${d.key ? `<div class="d-key">${esc(d.key)}</div>` : ""}<div class="d-title" dir="auto">${esc(d.title)}</div>
       <div class="fields">${fields}</div>${ci}
       ${links ? `<section><h3>Pull requests</h3>${links}</section>` : ""}
-      ${d.body_html ? `<section><h3>${r.kind === "mail" ? "Message" : r.kind === "session" ? "Last message" : "Description"}</h3><div class="box">${d.body_html}</div></section>` : ""}
+      ${d.body_html ? `<section><h3>${r.kind === "mail" ? "Message" : "Description"}</h3><div class="box">${d.body_html}</div></section>` : ""}
       ${comments ? `<section><h3>Latest comments</h3>${comments}</section>` : ""}
     </div><div class="actions">${acts}</div>`;
+  fixBlocks($("#detail"));
   $("#detail").scrollTop = 0;
 }
 
@@ -360,7 +853,7 @@ async function act(name) {
   const r = rows[sel];
   if (!r || !det) return;
   if (name === "open") return openURL(det.url || r.url, r.kind === "mail");
-  const s = r.kind === "session" ? (r.s.running && { label: "Write", text: "" }) : name === "own" ? { label: "Something else", text: `${det.key ? det.key + " " : ""}${det.title}\n${det.url || r.url}\n\n` } : det.suggest[+name.slice(1)];
+  const s = name === "own" ? { label: "Something else", text: `${det.key ? det.key + " " : ""}${det.title}\n${det.url || r.url}\n\n` } : det.suggest[+name.slice(1)];
   if (s) compose(r, s);
 }
 
@@ -370,28 +863,32 @@ async function openURL(url, mail) {
 
 // -------------------------------------------------------------- composer
 function compose(r, s) {
-  // every Deputy's sessions, the row's own Deputy first: work often belongs to
-  // the other one. free and busy are absent when false, hence the !!.
-  const sessions = Object.entries(feed.deputies || {}).flatMap(([d, f]) => (f.sessions || []).filter(x => x.running).map(x => ({ ...x, d })))
-    .sort((a, b) => ((b.d === r.dname) - (a.d === r.dname)) || a.d.localeCompare(b.d) || (!!b.free - !!a.free) || (!!a.busy - !!b.busy) || ((a.id === "main") - (b.id === "main")));
-  const own = sessions.filter(x => x.d === r.dname);
-  const to = r.kind === "session" ? own.find(x => x.id === r.a) : own.find(x => x.free) || own[0];
-  pick = { r, d: to && to.d, sid: to && to.id };
+  // the list asked every 5 s, not the feed's from up to three minutes ago;
+  // free first, then idle, busy last, main after the others of its kind
+  const f = (feed.deputies || {})[r.dname] || {};
+  const list = sess && Array.isArray(sess[r.dname]) ? sess[r.dname] : (f.sessions || []);
+  const rank = x => (x.free ? 0 : x.busy ? 2 : 1) * 2 + (x.id === "main" ? 1 : 0);
+  const sessions = list.filter(x => x.running).sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+  pick = { r, sid: (sessions.find(x => x.free) || sessions[0] || {}).id };
   $("#c-title").textContent = s.label + " → a session";
   $("#c-sub").textContent = `${r.dname}: ${det.key ? det.key + " " : ""}${det.title}`;
-  $("#c-sessions").innerHTML = sessions.map(x => `<button class="sess ${x.id === pick.sid && x.d === pick.d ? "on" : ""}" data-d="${esc(x.d)}" data-sid="${esc(x.id)}"><b>${esc(x.id)}</b> ${dtag(x.d)}
-      <span class="st ${x.free ? "good" : x.busy ? "busy" : "quiet"}">${x.free ? "free" : x.busy ? "busy" : "idle"}</span><span class="ti" dir="auto">${esc(x.title || x.note || "")}</span></button>`).join("");
-  $("#c-text").value = s.text;
+  $("#c-sessions").innerHTML = sessions.map((x, i) => `<button class="sess ${x.id === pick.sid ? "on" : ""}" data-sid="${esc(x.id)}"><b>${esc(x.id)}</b>
+      <span class="st ${x.free ? "good" : x.busy ? "busy" : "quiet"}">${x.free ? "free" : x.busy ? "busy" : "idle"}${i < 9 ? ` <kbd>⌥${i + 1}</kbd>` : ""}</span><span class="ti" dir="auto">${esc(x.title || x.note || "")}</span></button>`).join("");
+  const sk = "sheet:" + rkey(r) + ":" + s.label;
+  $("#c-text").value = store.get(sk, s.text);
+  $("#c-text").oninput = e => store.set(sk, e.target.value);
+  pick.sk = sk;
   $("#composer").classList.add("on");
   $("#c-text").focus();
 }
 function closeComposer() { $("#composer").classList.remove("on"); pick = null; }
 async function sendIt() {
   if (!pick || !pick.sid) return toast("Pick a session", true);
+  const sk = pick.sk;
   const text = $("#c-text").value.trim();
   if (!text) return;
   $("#c-send").disabled = true;
-  try { const r = await api("/api/send", { d: pick.d, session: pick.sid, text }); closeComposer(); toast("Sent to " + r.to); }
+  try { const r = await api("/api/send", { d: pick.r.dname, session: pick.sid, text }); store.set(sk, ""); closeComposer(); toast("Sent to " + r.to); }
   catch (e) { toast(e.message, true); }
   finally { $("#c-send").disabled = false; }
 }
@@ -402,49 +899,158 @@ function toast(t, bad) {
 }
 
 // ---------------------------------------------------------------- wiring
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.tab; sel = 0; draw(); select(0, true); });
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => goTab(b.dataset.tab));
 $("#list").addEventListener("click", e => { const el = e.target.closest(".row"); if (el) select(+el.dataset.i, true); });
-$("#list").addEventListener("dblclick", e => { const el = e.target.closest(".row"); if (el) openURL(rows[+el.dataset.i].url, rows[+el.dataset.i].kind === "mail"); });
+$("#list").addEventListener("dblclick", e => { const el = e.target.closest(".row"); if (el && rows[+el.dataset.i].url) openURL(rows[+el.dataset.i].url, rows[+el.dataset.i].kind === "mail"); });
 $("#detail").addEventListener("click", e => {
+  const m = e.target.closest(".msg.long"); if (m && !e.target.closest("a")) { m.classList.remove("long"); return; }
   const b = e.target.closest("[data-act]"); if (b) return act(b.dataset.act);
   const a = e.target.closest("a[href]"); if (a) { e.preventDefault(); openURL(a.href, false); }
 });
-$("#c-sessions").addEventListener("click", e => { const b = e.target.closest(".sess"); if (!b) return; pick.sid = b.dataset.sid; pick.d = b.dataset.d; document.querySelectorAll(".sess").forEach(x => x.classList.toggle("on", x === b)); $("#c-text").focus(); });
+$("#c-sessions").addEventListener("click", e => { const b = e.target.closest(".sess"); if (!b) return; pick.sid = b.dataset.sid; document.querySelectorAll(".sess").forEach(x => x.classList.toggle("on", x === b)); $("#c-text").focus(); });
+$("#keys").onclick = () => $("#help").classList.add("on");
 $("#c-send").onclick = sendIt; $("#c-cancel").onclick = closeComposer;
-function setOnly(d) { only = d; localStorage.setItem("glance.only", d); sel = 0; draw(); select(0, true); }
-$("#deps").addEventListener("click", e => { const b = e.target.closest("[data-dep]"); if (b) setOnly(b.dataset.dep); });
 $("#filter").addEventListener("input", () => { sel = 0; draw(); select(0); });
 $("#refresh").onclick = async () => { $("#fresh").textContent = "asking…"; try { feed = await api("/api/refresh", {}); draw(true); } catch (e) { toast(e.message, true); } };
 
+// ------------------------------------------------------------- keyboard
+// Everything is a key; the mouse is never the only way. "?" lists them.
+const KEYS = [
+  ["Deputies", [["d / D", "next / previous Deputy"]]],
+  ["Move", [["j / k  ↓ ↑", "next / previous row"], ["g / G", "first / last row"], ["PgDn / PgUp", "eight rows"],
+            ["1 … 6", "Sessions, Quick, Jira, Activity, GitHub, Mail"], ["Tab / ← →", "next / previous tab"], ["/", "filter (Enter keeps it, Esc clears)"]]],
+  ["Read", [["Space / ⇧Space", "scroll the right side a page"], ["J / K", "scroll it a little"], ["x", "unfold folded messages"],
+            ["f", "number the links on the right, then its letter opens one"]]],
+  ["Act", [["Enter", "a session: write to it; else open in the browser"], ["i", "write to the session"], ["o", "open in the browser"],
+           ["s  or  ⌥1 … ⌥9", "a suggestion → a session"], ["e", "something else → a session"], ["r", "ask every Deputy again"]]],
+  ["Quick", [["⌥1 … ⌥8", "summarise, fix, better, shorter, English, فارسی, reply, explain"], ["Enter (in the instruction)", "do what it says"],
+             ["Ctrl+Enter", "the instruction, or make it better"], ["j / k, n", "earlier ones / a new one"], ["Tab", "text ⇄ instruction"], ["⌥C / ⌥U", "copy the answer / work on it again"]]],
+  ["Writing", [["Ctrl+Enter", "send"], ["⌥A  or  paste", "attach a file or picture"], ["⌥⌫", "drop the last file"], ["⌥← ⌥→  or  ⌥1 … ⌥9", "pick the session (in the send sheet)"], ["Esc", "stop writing / cancel"]]],
+  ["Window", [["?", "this list"], ["Esc  or  q", "close glance"]]],
+];
+$("#help").innerHTML = `<div class="sheet"><h2>Keys</h2><div class="keys">${KEYS.map(([h, ks]) => `<div><h3>${h}</h3>${ks.map(([k, w]) => `<div class="k"><kbd>${esc(k)}</kbd><span>${esc(w)}</span></div>`).join("")}</div>`).join("")}</div><div class="row-end"><span class="hint">any key closes this</span></div></div>`;
+
+let hints = null; // letter → link, while "f" is on
+function showHints() {
+  const links = [...document.querySelectorAll("#detail a[href]")].filter(a => a.getAttribute("href") !== "#").slice(0, 26);
+  if (!links.length) return toast("No links here");
+  hints = {};
+  links.forEach((a, i) => { const k = "asdfghjklqwertyuiopzxcvbnm"[i]; hints[k] = a; a.insertAdjacentHTML("afterbegin", `<span class="lhint">${k}</span>`); });
+}
+function clearHints() { hints = null; document.querySelectorAll(".lhint").forEach(h => h.remove()); }
+const scrollDetail = dy => $("#detail").scrollBy({ top: dy, behavior: "smooth" });
+const goTab = t => { tab = t; sel = -1; draw(); if (tab === "quick") { store.set("last", { tab }); return renderQuick(true); } select(0, true); };
+const step = d => goTab(TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]);
+
+function pickSession(to) {
+  const all = [...document.querySelectorAll("#c-sessions .sess")];
+  if (!all.length || !pick) return;
+  let i = typeof to === "number" ? to : all.findIndex(b => b.dataset.sid === pick.sid) + to.d;
+  i = (i + all.length) % all.length;
+  if (!all[i]) return;
+  pick.sid = all[i].dataset.sid;
+  all.forEach((b, j) => b.classList.toggle("on", j === i));
+  all[i].scrollIntoView({ block: "nearest" });
+}
+
 document.addEventListener("keydown", e => {
-  if ($("#composer").classList.contains("on")) {
-    if (e.key === "Escape") { e.preventDefault(); closeComposer(); }
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendIt(); }
+  if ($("#help").classList.contains("on")) { e.preventDefault(); $("#help").classList.remove("on"); return; }
+  if (hints) {
+    e.preventDefault();
+    const a = hints[e.key.toLowerCase()];
+    clearHints();
+    if (a) openURL(a.href, false);
     return;
   }
-  const inFilter = document.activeElement === $("#filter");
-  if (e.key === "Escape") { e.preventDefault(); if (inFilter && $("#filter").value) { $("#filter").value = ""; draw(); return; } if (inFilter) { $("#filter").blur(); return; } api("/api/close", {}); return; }
-  if (e.key === "ArrowDown" || (!inFilter && e.key === "j")) { e.preventDefault(); select(sel + 1); return; }
-  if (e.key === "ArrowUp" || (!inFilter && e.key === "k")) { e.preventDefault(); select(sel - 1); return; }
-  if (e.key === "Tab") { e.preventDefault(); tab = TABS[(TABS.indexOf(tab) + (e.shiftKey ? TABS.length - 1 : 1)) % TABS.length]; sel = 0; draw(); select(0, true); return; }
-  if (e.key === "Enter") { e.preventDefault(); if (rows[sel]) openURL(rows[sel].url, rows[sel].kind === "mail"); return; }
-  if (inFilter) return;
-  if ("12345".includes(e.key) && !e.altKey) { tab = TABS[+e.key - 1]; sel = 0; draw(); select(0, true); return; }
-  if (e.altKey && "123456789".includes(e.key)) { e.preventDefault(); act("s" + (+e.key - 1)); return; }
-  if (e.key === "/") { e.preventDefault(); $("#filter").focus(); return; }
-  if (e.key === "o") { act("open"); return; }
-  if (e.key === "s") { e.preventDefault(); act("s0"); return; }
-  if (e.key === "d") { const n = ["", ...Object.keys(feed.deputies || {})]; setOnly(n[(n.indexOf(only) + 1) % n.length]); return; }
-  if (e.key === "r") { $("#refresh").click(); }
+  const el = document.activeElement;
+  if (tab === "quick" && e.altKey && !e.ctrlKey) {
+    const n = +e.key;
+    if (n >= 1 && n <= QUICK.length) { e.preventDefault(); return quick(QUICK[n - 1][0]); }
+    if (e.key === "c") { e.preventDefault(); return copyAnswer(); }
+    if (e.key === "u") { e.preventDefault(); return useAnswer(); }
+  }
+  if (el && (el.id === "q-text" || el.id === "q-ins")) {
+    if (e.key === "Escape") { e.preventDefault(); el.blur(); }
+    else if (el.id === "q-ins" && e.key === "Enter") { e.preventDefault(); quick("custom"); }
+    else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); quick($("#q-ins").value.trim() ? "custom" : "improve"); }
+    else if (e.key === "Tab") { e.preventDefault(); (el.id === "q-text" ? $("#q-ins") : $("#q-text")).focus(); }
+    return;
+  }
+  if (el && el.id === "reply") {
+    if (e.altKey && e.key === "a") { e.preventDefault(); pickFiles(rows[sel]); return; }
+    if (e.altKey && e.key === "Backspace") { e.preventDefault(); dropFile(rows[sel], -1); return; }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reply(); }
+    if (e.key === "Escape") { e.preventDefault(); el.blur(); }
+    return;
+  }
+  if ($("#composer").classList.contains("on")) {
+    if (e.key === "Escape") { e.preventDefault(); closeComposer(); }
+    else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendIt(); }
+    else if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); pickSession({ d: 1 }); }
+    else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowUp")) { e.preventDefault(); pickSession({ d: -1 }); }
+    else if (e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); pickSession(+e.key - 1); }
+    return;
+  }
+  if (el && el.id === "filter") {
+    if (e.key === "Escape") { e.preventDefault(); if (el.value) { el.value = ""; sel = 0; draw(); select(0); } else el.blur(); }
+    else if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); el.blur(); select(0, true); }
+    return;
+  }
+  if (e.ctrlKey && e.key === "d") { e.preventDefault(); scrollDetail($("#detail").clientHeight * .5); return; }
+  if (e.ctrlKey && e.key === "u") { e.preventDefault(); scrollDetail(-$("#detail").clientHeight * .5); return; }
+  if (e.ctrlKey || e.metaKey) return; // the browser's own: copy, zoom
+  if (e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); act("s" + (+e.key - 1)); return; }
+  if (e.altKey) return;
+  const k = e.key, done = () => e.preventDefault();
+  switch (k) {
+    case "j": case "ArrowDown": done(); return select(sel + 1);
+    case "k": case "ArrowUp": done(); return select(sel - 1);
+    case "g": case "Home": done(); return select(0);
+    case "G": case "End": done(); return select(rows.length - 1);
+    case "PageDown": done(); return select(sel + 8);
+    case "PageUp": done(); return select(sel - 8);
+    case "Tab": done(); return step(e.shiftKey ? -1 : 1);
+    case "ArrowRight": done(); return step(1);
+    case "ArrowLeft": done(); return step(-1);
+    case " ": done(); return scrollDetail((e.shiftKey ? -1 : 1) * $("#detail").clientHeight * .85);
+    case "J": done(); return scrollDetail(90);
+    case "K": done(); return scrollDetail(-90);
+    case "x": done(); document.querySelectorAll("#detail .msg.long").forEach(m => m.classList.remove("long")); return;
+    case "f": done(); return showHints();
+    case "/": done(); return $("#filter").focus();
+    case "i": case "Enter":
+      done();
+      if (tab === "quick") return renderQuick(true);
+      if (tab === "sessions" && $("#reply")) { const t = $("#reply"); t.focus(); t.selectionStart = t.selectionEnd = t.value.length; return; }
+      if (k === "Enter" && rows[sel] && rows[sel].url) openURL(rows[sel].url, rows[sel].kind === "mail");
+      return;
+    case "n": if (tab === "quick") { done(); return newQuick(); } return;
+    case "o": done(); return act("open");
+    case "s": done(); return act("s0");
+    case "e": done(); return act("own");
+    case "r": done(); return $("#refresh").click();
+    case "d": done(); return stepDep(1);
+    case "D": done(); return stepDep(-1);
+    case "?": done(); return $("#help").classList.add("on");
+    case "q": case "Escape": done(); return api("/api/close", {});
+  }
+  if (/^[1-6]$/.test(k)) { done(); goTab(TABS[+k - 1]); }
 });
 
 async function load(first) {
-  try { feed = await api("/api/feed"); draw(!first); if (first) select(0, true); }
+  try {
+    feed = await api("/api/feed"); draw(!first);
+    if (first && tab === "quick") renderQuick(true);
+    else if (first) { const i = rows.findIndex(r => rkey(r) === LAST.key); select(i >= 0 ? i : 0, true); }
+  }
   catch (e) { $("#errors").textContent = "⚠ " + e.message; }
 }
 load(true);
 // the server asks the Deputies every three minutes; the page picks it up
 setInterval(load, 60000);
+// the session list is cheap (half a second, no Jira or GitHub): every 5 s
+loadSessions();
+setInterval(loadSessions, 5000);
 </script>
 </body>
 </html>

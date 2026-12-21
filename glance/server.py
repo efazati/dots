@@ -7,9 +7,15 @@ key closes it. This is the server behind that page, on 127.0.0.1 only:
   GET  /                 the page (glance/index.html)
   GET  /api/feed         every Deputy's `deputy glance`, from the cache
   POST /api/refresh      ask them all again now
+  GET  /api/sessions     every Deputy's sessions alone, asked fresh (half a
+                         second): the page asks every few seconds
   GET  /api/show         one row in full (`deputy glance show`), markdown
                          already turned into HTML
-  POST /api/send         hand a row to a session (`deputy send -s <id>`)
+  POST /api/send         hand a row to a session (`deputy send -s <id>`),
+                         with files already uploaded
+  POST /api/upload       a file for a session, kept by `deputy glance upload`
+  POST /api/ask          a one-off on a text (`deputy glance ask`): no
+                         session is taken
   POST /api/open         a link in the browser it is used in
   POST /api/close        close the window
 
@@ -26,7 +32,7 @@ to the window in the address's #fragment (which no request carries). A page
 on any other site cannot set that header without a preflight, and nothing
 here answers one, so it cannot make this server send work to a session.
 """
-import concurrent.futures, fcntl, html, http.server, json, os, re, secrets, shlex, socketserver
+import concurrent.futures, fcntl, fnmatch, html, http.server, json, os, re, secrets, shlex, socketserver
 import shutil, subprocess, sys, threading, time, urllib.parse
 
 HOME = os.path.expanduser("~")
@@ -52,7 +58,7 @@ except ImportError:  # the page still works, as plain text
 
 # ---------------------------------------------------------------- deputies
 def deputies():
-    """name, ssh target, deputy user, web page: ~/.config/glance/deputies when this
+    """name, ssh target, deputy user: ~/.config/glance/deputies when this
     machine has its own list, else the dots' one."""
     for path in (os.path.join(HOME, ".config", "glance", "deputies"), os.path.join(HERE, "deputies")):
         if os.path.exists(path):
@@ -60,8 +66,7 @@ def deputies():
             for line in open(path):
                 f = line.split("#")[0].split()
                 if len(f) >= 3:
-                    out.append({"name": f[0], "ssh": f[1], "user": f[2],
-                                "web": f[3].rstrip("/") if len(f) > 3 else ""})
+                    out.append({"name": f[0], "ssh": f[1], "user": f[2]})
             return out
     return []
 
@@ -70,22 +75,51 @@ def by_name(name):
     return next((d for d in deputies() if d["name"] == name), None)
 
 
-def run_on(d, *args, timeout=60):
-    """A deputy command on d's machine. ~/.local/bin is spelled out: a
-    non-interactive ssh shell reads no rc file and has no ~/.local/bin."""
+def run_on(d, *args, timeout=60, stdin=b""):
+    """A deputy command on d's machine, stdin handed to it. ~/.local/bin is
+    spelled out: a non-interactive ssh shell reads no rc file and has no
+    ~/.local/bin."""
     remote = "~/.local/bin/deputy -u " + shlex.quote(d["user"]) + " " + " ".join(shlex.quote(a) for a in args)
-    r = subprocess.run(SSH + [d["ssh"], remote], capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(SSH + [d["ssh"], remote], input=stdin, capture_output=True, timeout=timeout)
+    out, err = r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
     if r.returncode != 0:
-        raise RuntimeError((r.stderr.strip() or r.stdout.strip() or "failed").splitlines()[-1][:300])
-    return r.stdout
+        raise RuntimeError((err.strip() or out.strip() or "failed").splitlines()[-1][:300])
+    return out
 
 
 # ----------------------------------------------------------------- the feed
+def hidden():
+    """Sessions the menu leaves out: the social bots (linkedin, reddit, x),
+    which only ever wait for a yes on their own tab. glance/hidden-sessions,
+    or ~/.config/glance/hidden-sessions for this machine alone."""
+    for path in (os.path.join(HOME, ".config", "glance", "hidden-sessions"), os.path.join(HERE, "hidden-sessions")):
+        if os.path.exists(path):
+            return {w for line in open(path) for w in line.split("#")[0].split()}
+    return set()
+
+
+# Claude Code wraps a paste in <pasted_content id="…"> … </pasted_content>:
+# its bookkeeping, not anything that was written.
+PASTE = re.compile(r'</?pasted_content[^>]*>\n?')
+
+
+def unhidden(list_):
+    h = hidden()
+    out = [x for x in list_ or [] if not any(fnmatch.fnmatchcase(x.get("id", ""), p) for p in h)]
+    for x in out:
+        if x.get("last"):
+            x["last"] = PASTE.sub("", x["last"]).strip()
+    return out
+
+
 def load():
     try:
-        return json.load(open(FEED))
+        feed = json.load(open(FEED))
     except Exception:
         return {}
+    for f in feed.get("deputies", {}).values():
+        f["sessions"] = unhidden(f.get("sessions"))
+    return feed
 
 
 def refresh():
@@ -102,9 +136,11 @@ def refresh():
     def one(d):
         try:
             f = json.loads(run_on(d, "glance"))
-            f["web"] = d["web"]
-            for s in f.get("sessions") or []:
-                s["last_html"] = md(s.get("last"))
+            # a source that refused (GitHub's rate limit) keeps its last rows
+            for k in f.get("errors") or {}:
+                k = k.split(":")[0]
+                if len(f.get(k) or []) < len((old.get(d["name"]) or {}).get(k) or []):
+                    f[k] = old[d["name"]][k]
             return d["name"], f
         except Exception as e:
             # keep what that Deputy said last rather than blank its rows
@@ -133,16 +169,23 @@ def refresher():
 
 # ------------------------------------------------------------------ a row
 def md(text):
-    """Markdown to HTML with the text escaped first: what comes back from a
-    ticket or a PR is other people's writing, and markdown passes raw HTML
-    straight through."""
-    text = html.escape(text or "", quote=False)
+    """Markdown to HTML with raw HTML switched off rather than escaped first:
+    what comes back from a ticket or a PR is other people's writing, and
+    markdown passes HTML straight through; escaping before it would show a
+    `<` in a code span as &lt;, since markdown escapes code again."""
     if markdown is None:
-        return "<p>" + text.replace("\n\n", "</p><p>").replace("\n", "<br>") + "</p>"
-    out = markdown.markdown(text, extensions=["fenced_code", "sane_lists", "nl2br"])
+        t = html.escape(text or "", quote=False)
+        return "<p>" + t.replace("\n\n", "</p><p>").replace("\n", "<br>") + "</p>"
+    m = markdown.Markdown(extensions=["fenced_code", "sane_lists", "nl2br", "tables"])
+    m.preprocessors.deregister("html_block")
+    m.inlinePatterns.deregister("html")
+    # "#5061 is merged" at the start of a line is a PR, not a heading
+    out = m.convert(re.sub(r"(?m)^( {0,3})#(?=\d)", r"\1\\#", text or ""))
+    # links only to the web: javascript: and the like are text
+    out = re.sub(r'href="(?!https?://)[^"]*"', 'href="#"', out)
     # each block finds its own direction: a Persian paragraph right to left,
     # an English one left to right, in the same ticket
-    return re.sub(r"<(p|li|h[1-6]|ul|ol|pre)>", r'<\1 dir="auto">', out)
+    return re.sub(r"<(p|li|h[1-6]|ul|ol|pre|table|blockquote)>", r'<\1 dir="auto">', out)
 
 
 def plain(text):
@@ -159,23 +202,61 @@ def show(q):
         raise RuntimeError("no Deputy named " + q.get("d", ""))
     kind = q.get("kind", "")
     args = {"jira": ["jira", q.get("a", "")], "pr": ["pr", q.get("a", "")], "issue": ["issue", q.get("a", "")],
-            "mail": ["mail", q.get("a", ""), q.get("b", "")]}.get(kind)
+            "mail": ["mail", q.get("a", ""), q.get("b", "")], "session": ["session", q.get("a", "")]}.get(kind)
     if not args:
         raise RuntimeError("cannot show a " + kind)
     det = json.loads(run_on(d, "glance", "show", *args, timeout=45))
     det["body_html"] = plain(det.get("body")) if kind == "mail" else md(det.get("body"))
     for c in det.get("comments") or []:
         c["body_html"] = md(c.get("body"))
+    for t in det.get("turns") or []:
+        t["text"] = PASTE.sub("", t.get("text") or "").strip()
+        t["html"] = md(t.get("text")) if t.get("text") and not t.get("compacted") else ""
     return det
+
+
+def sessions():
+    def one(d):
+        try:
+            return d["name"], unhidden(json.loads(run_on(d, "glance", "sessions", timeout=15)))
+        except Exception as e:
+            return d["name"], {"error": str(e)[:300]}
+    with concurrent.futures.ThreadPoolExecutor() as ex:
+        return dict(ex.map(one, deputies()))
+
+
+# Deputy's web page adds the same line under a message with files: the
+# session reads the paths after it.
+ATTACHED = "\n\nAttached, saved locally:\n"
 
 
 def send(body):
     d = by_name(body.get("d", ""))
     sid, text = body.get("session", ""), (body.get("text") or "").strip()
-    if d is None or not sid or not text:
+    files = [f for f in body.get("files") or [] if isinstance(f, str) and f.startswith("/")]
+    if d is None or not sid or not (text or files):
         raise RuntimeError("a Deputy, a session and some words, please")
+    if files:
+        text = (text or "I've attached a file.") + ATTACHED + "\n".join(files)
     run_on(d, "send", *([] if sid == "main" else ["-s", sid]), text, timeout=30)
     return {"sent": True, "to": f"{d['name']} {sid}"}
+
+
+def ask(body):
+    """One of `deputy glance ask`'s actions on a text, on the Deputy named."""
+    d = by_name(body.get("d", "")) or (deputies() or [None])[0]
+    if d is None:
+        raise RuntimeError("no Deputy to ask")
+    action, text = body.get("action", ""), body.get("text") or ""
+    args = ["glance", "ask", action] + ([body.get("instruction", "")] if action == "custom" else [])
+    return {"answer": run_on(d, *args, timeout=200, stdin=text.encode()).strip(), "by": d["name"]}
+
+
+def upload(d_name, name, data):
+    d = by_name(d_name)
+    if d is None:
+        raise RuntimeError("no Deputy named " + d_name)
+    return {"path": run_on(d, "glance", "upload", name, timeout=120, stdin=data).strip(), "name": name}
 
 
 def open_url(body):
@@ -225,6 +306,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if time.time() - feed.get("at", 0) > 60:
                     threading.Thread(target=refresh, daemon=True).start()
                 return self.reply(200, feed)
+            if u.path == "/api/sessions":
+                return self.reply(200, sessions())
             if u.path == "/api/show":
                 return self.reply(200, show(q))
         except Exception as e:
@@ -237,7 +320,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         n = int(self.headers.get("Content-Length") or 0)
         try:
+            if u.path == "/api/upload":
+                # the file itself is the body; which Deputy and its name ride
+                # in the query
+                q = dict(urllib.parse.parse_qsl(u.query))
+                return self.reply(200, upload(q.get("d", ""), q.get("name", "file"), self.rfile.read(n)))
             body = json.loads(self.rfile.read(n) or b"{}")
+            if u.path == "/api/ask":
+                return self.reply(200, ask(body))
             if u.path == "/api/refresh":
                 refresh()
                 return self.reply(200, load())
