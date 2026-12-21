@@ -64,5 +64,8 @@ for b in chromium chromium-browser google-chrome-stable google-chrome; do
   command -v "$b" >/dev/null 2>&1 && break
 done
 # Translate off: the page is Persian, and Chrome offered to translate it each time.
-exec "$b" --user-data-dir="$profile" --class="$class" --disable-features=Translate \
+# Dark: the page follows the system's colour scheme, and Chromium under i3 says
+# light, so it came up white beside a dark desktop. --force-dark-mode only
+# answers the page's question; it does not repaint pages that have no dark look.
+exec "$b" --user-data-dir="$profile" --class="$class" --disable-features=Translate --force-dark-mode \
   --app="$url" --window-size=1500,920 >/dev/null 2>&1
