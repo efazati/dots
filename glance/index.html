@@ -683,9 +683,11 @@ function drawInfo() {
 
 function renderConvo(r, d, keepPlace) {
   const box = $("#detail");
+  const mine = box.dataset.k === rkey(r); // the box on screen is this session's, not the last one's
+  box.dataset.k = rkey(r);
   const nearEnd = !keepPlace || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
   const dk = "reply:" + rkey(r);
-  const hadFocus = document.activeElement && document.activeElement.id === "reply";
+  const hadFocus = mine && document.activeElement && document.activeElement.id === "reply";
   const st = (d.fields || [])[0] || {};
   const turns = (d.turns || []).map(t => {
     if (t.compacted) return `<div class="seam"><span>${t.text === "/clear" ? "پاک شد" : "کانتکست فشرده شد"} · ${ago(t.at)}</span></div>`;
@@ -719,7 +721,7 @@ function renderConvo(r, d, keepPlace) {
   drawAsks(r);
   readySuggest(r, d);
   drawFiles(r);
-  if (hadFocus) { const t = $("#reply"); t.focus(); t.selectionStart = t.selectionEnd = t.value.length; }
+  if (hadFocus || wantWrite === rkey(r)) { wantWrite = ""; focusReply(); }
   $("#reply-send").onclick = reply;
   fixBlocks(box);
   if (nearEnd) box.scrollTop = box.scrollHeight;
@@ -1027,9 +1029,9 @@ function counts() {
 const TABFA = { sessions: "سشن‌ها", quick: "Quick", jira: "Jira", activity: "فعالیت", github: "GitHub", mail: "ایمیل" };
 function drawBar() {
   const k = (key, what) => `<span><kbd dir="ltr">${key}</kbd> ${what}</span>`;
-  const here = { sessions: [k("Enter", "نوشتن"), k("Alt+N", "جواب پیشنهادی"), k("a N", "جواب سؤال"), k("v", "جزئیات"), k("x", "باز کردن پیام‌ها"), k("f", "لینک‌ها"), k("o", "وب")], quick: [k("i", "نوشتن"), k("Alt+1…8", "کار"), k("Alt+C", "کپی"), k("n", "تازه")] }[tab]
-    || [k("o", "باز کردن"), k("s", "به یک سشن"), k("f", "لینک‌ها")];
-  $("#bar").innerHTML = `<span><b style="color:${depColor(curDep())}">● ${esc(curDep() || "—")}</b> · ${esc(TABFA[tab])}</span>${k("j/k", "جابه‌جایی")}${k("Alt+←/→", "تب")}${k("d", "Deputy / ISC")}${here.join("")}<span class="sp"></span>${k("F1", "همه‌ی کلیدها")}`;
+  const here = { sessions: [k("Enter", "نوشتن"), k("Ctrl+Enter", "فرستادن"), k("Alt+N", "جواب پیشنهادی"), k("a N", "جواب سؤال"), k("Esc", "برگشت"), k("o", "وب")], quick: [k("i", "نوشتن"), k("Alt+1…8", "کار"), k("Alt+C", "کپی"), k("n", "تازه")] }[tab]
+    || [k("Enter", "سپردن به سشن"), k("e", "با متن خودت"), k("o", "مرورگر")];
+  $("#bar").innerHTML = `<span><b style="color:${depColor(curDep())}">● ${esc(curDep() || "—")}</b> · ${esc(TABFA[tab])}</span>${k("↓↑", "ردیف")}${k("←→", "تب")}${k("d", "Deputy / ISC")}${here.join("")}<span class="sp"></span>${k("F1", "همه‌ی کلیدها")}`;
 }
 function draw(keep) {
   const was = rows[sel] && (rows[sel].url || rows[sel].dname + "/" + rows[sel].sid);
@@ -1105,6 +1107,7 @@ async function act(name) {
   if (name === "open") return openURL(det.url || r.url, r.kind === "mail");
   const s = name === "own" ? { label: "کار دیگر", text: `${det.key ? det.key + " " : ""}${det.title}\n${det.url || r.url}\n\n` } : det.suggest[+name.slice(1)];
   if (s) compose(r, s);
+  else if (name === "s0") act("own"); // nothing suggested: the sheet with its title and link
 }
 
 async function openURL(url, mail) {
@@ -1131,7 +1134,7 @@ function compose(r, s) {
   $("#composer").classList.add("on");
   $("#c-text").focus();
 }
-function closeComposer() { $("#composer").classList.remove("on"); pick = null; }
+function closeComposer() { $("#composer").classList.remove("on"); pick = null; $("#c-text").blur(); }
 async function sendIt() {
   if (!pick || !pick.sid) return toast("یک سشن انتخاب کن", true);
   const sk = pick.sk;
@@ -1151,7 +1154,7 @@ function toast(t, bad) {
 // ---------------------------------------------------------------- wiring
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => goTab(b.dataset.tab));
 $("#list").addEventListener("click", e => { const el = e.target.closest(".row"); if (el) select(+el.dataset.i, true); });
-$("#list").addEventListener("dblclick", e => { const el = e.target.closest(".row"); if (el && rows[+el.dataset.i].url) openURL(rows[+el.dataset.i].url, rows[+el.dataset.i].kind === "mail"); });
+$("#list").addEventListener("dblclick", e => { if (e.target.closest(".row") && tab === "sessions") focusReply(); });
 $("#detail").addEventListener("click", e => {
   const m = e.target.closest(".msg.long"); if (m && !e.target.closest("a")) { m.classList.remove("long"); return; }
   const o = e.target.closest("[data-ask]"); if (o) return choose(o);
@@ -1168,15 +1171,19 @@ $("#refresh").onclick = async () => { $("#fresh").textContent = "در حال پ�
 // ------------------------------------------------------------- keyboard
 // Everything is a key; the mouse is never the only way. F1 (anywhere, even in
 // the middle of writing) or ? lists them.
+// One rule: no plain key takes you out of glance. The browser is o and only
+// o; Esc steps back one place (box → list → clear the filter) and never closes
+// the window, which q and Super+d do.
 const KEYS = [
-  ["جابه‌جایی", [["j  k  ↓  ↑", "ردیف بعدی / قبلی"], ["g  G", "اولین / آخرین ردیف"], ["PgDn  PgUp", "هشت ردیف پایین / بالا"],
-    ["1  …  6", "سشن‌ها، Quick، Jira، Activity، GitHub، Mail"], ["Tab  ←  →  Alt+←  Alt+→", "تب بعدی / قبلی؛ با Alt حتی وسط نوشتن"], ["d  D", "Deputy بعدی / قبلی (Deputy، ISC)"], ["/", "جست‌وجو؛ Enter نگه می‌دارد، Esc پاک می‌کند"]]],
-  ["سشن", [["Enter  i", "نوشتن به همین سشن"], ["Ctrl+Enter", "فرستادن"], ["Alt+A  Ctrl+V", "پیوست فایل یا عکس"], ["Alt+Backspace", "برداشتن آخرین پیوست"],
-    ["Esc", "بیرون آمدن از نوشتن (متن می‌ماند)"], ["v", "خلاصه، کانتکست و پلن بالای گفتگو"], ["Alt+1 … 6", "گذاشتن جواب پیشنهادی در کادر (نمی‌فرستد)"], ["a  بعد  1 … 9", "جواب سؤال دکمه‌دار؛ همان لحظه فرستاده می‌شود"], ["x", "باز کردن پیام‌های تاشده"], ["o", "باز کردن سشن در وب"]]],
-  ["خواندن", [["Space  Shift+Space", "یک صفحه پایین / بالا"], ["J  K", "کمی پایین / بالا"], ["Ctrl+D  Ctrl+U", "نیم صفحه پایین / بالا"], ["f", "روی هر لینک یک حرف می‌گذارد؛ همان حرف بازش می‌کند"]]],
-  ["تیکت، PR و ایمیل", [["Enter  o", "باز کردن در مرورگر"], ["s", "سپردن پیشنهاد اول به یک سشن"], ["Alt+1  …  9", "سپردن پیشنهاد چندم"], ["e", "کار دلخواه برای یک سشن"], ["Alt+←  Alt+→  Alt+1…9", "انتخاب سشن در پنجره‌ی فرستادن"]]],
-  ["Quick", [["Alt+1  …  8", "خلاصه، گرامر، بهتر، کوتاه‌تر، انگلیسی، فارسی، جواب، توضیح"], ["i  Enter", "رفتن به کادر متن"], ["Esc", "بیرون آمدن از کادر"], ["Tab", "رفت‌وآمد بین متن و دستور"], ["Enter", "اجرای دستور نوشته‌شده"], ["Ctrl+Enter", "اجرای دستور، یا بهتر کردن متن"], ["n", "متن تازه"], ["Alt+C  Alt+U", "کپی جواب / ادامه روی جواب"]]],
-  ["پنجره", [["F1  ?", "همین راهنما"], ["r", "تازه کردن همه"], ["Esc  q", "بستن glance"], ["Super+d", "باز و بسته کردن glance از هر جا"]]],
+  ["همه‌جا", [["↓  ↑   j  k", "ردیف پایین / بالا"], ["←  →", "تب بعدی / قبلی"], ["1 … 6", "سشن‌ها، Quick، Jira، فعالیت، GitHub، ایمیل"], ["d", "Deputy ⇄ ISC"],
+    ["Enter", "کار اصلی همین ردیف (پایین‌تر)"], ["Esc", "یک قدم برگشت؛ هیچ‌وقت نمی‌بندد"], ["o", "باز کردن در مرورگر؛ تنها کلیدی که بیرون می‌برد"], ["/", "جست‌وجو"], ["F1  ?", "همین راهنما"]]],
+  ["سشن‌ها", [["Enter", "رفتن به کادر نوشتن"], ["Ctrl+Enter", "فرستادن (Enter فقط خط تازه است)"], ["Esc", "بیرون آمدن از کادر؛ متن می‌ماند"],
+    ["Alt+1 … 6", "جواب پیشنهادی را در کادر می‌گذارد؛ نمی‌فرستد"], ["a  بعد  عدد", "جواب سؤال دکمه‌دار؛ همان لحظه می‌رود"], ["Alt+A", "پیوست فایل؛ Ctrl+V برای عکس"], ["v", "خلاصه، کانتکست و پلن"]]],
+  ["تیکت، PR، ایمیل", [["Enter", "سپردن به یک سشن، با متن پیشنهادی اول"], ["Alt+1 … 9", "سپردن با پیشنهاد چندم"], ["e", "سپردن با متن خودت"],
+    ["Alt+←  Alt+→", "عوض کردن سشن در پنجره‌ی سپردن"], ["Ctrl+Enter", "فرستادن به آن سشن"]]],
+  ["Quick", [["Enter", "رفتن به کادر متن"], ["Alt+1 … 8", "خلاصه، گرامر، بهتر، کوتاه‌تر، انگلیسی، فارسی، جواب، توضیح"], ["Tab", "متن ⇄ دستور؛ Enter در دستور اجرایش می‌کند"], ["Alt+C", "کپی جواب"], ["n", "متن تازه"]]],
+  ["خواندن", [["Space", "یک صفحه پایین (Shift: بالا)"], ["J  K", "کمی پایین / بالا"], ["f", "یک حرف روی هر لینک؛ آن حرف بازش می‌کند"], ["x", "باز کردن پیام‌های تاشده"]]],
+  ["پنجره", [["Alt+←  Alt+→", "عوض کردن تب حتی وسط نوشتن"], ["r", "تازه کردن همه"], ["q", "بستن glance"], ["Super+d", "باز و بسته کردن glance از هر جا"]]],
 ];
 $("#help").innerHTML = `<div class="sheet" dir="rtl"><h2>کلیدهای glance</h2><div class="keys">${KEYS.map(([h, ks]) => `<div><h3>${h}</h3>${ks.map(([k, w]) => `<div class="k"><span class="ks" dir="ltr">${k.split(/ {2,}/).map(x => x === "…" || x === "یا" ? x : `<kbd>${esc(x)}</kbd>`).join(" ")}</span><span>${esc(w)}</span></div>`).join("")}</div>`).join("")}</div><div class="row-end"><span class="hint">با کیبورد فارسی هم همین‌هاست. هر کلیدی این را می‌بندد.</span></div></div>`;
 const help = on => $("#help").classList.toggle("on", on);
@@ -1197,6 +1204,8 @@ function latin(e) {
 
 let hints = null; // letter → link, while "f" is on
 let answering = false; // after a, until the number
+let wantWrite = ""; // Enter on a session whose conversation is still coming
+function focusReply() { const t = $("#reply"); if (!t) return; t.focus(); t.selectionStart = t.selectionEnd = t.value.length; }
 function showHints() {
   const links = [...document.querySelectorAll("#detail a[href]")].filter(a => a.getAttribute("href") !== "#").slice(0, 26);
   if (!links.length) return toast("لینکی اینجا نیست");
@@ -1315,11 +1324,15 @@ document.addEventListener("keydown", ev => {
     case "a": if (tab === "sessions" && document.querySelector("#asks .opt")) { done(); answering = true; document.body.classList.add("answering"); toast("شماره‌ی گزینه را بزن، Esc لغو"); } return;
     case "/": done(); return $("#filter").focus();
     case "i": case "Enter":
+      // Never the browser: that is o alone. On a session, its box, even
+      // before its conversation is in (Enter in that second used to open the
+      // web); on anything else, a sheet to hand it to a session, which sends
+      // nothing until Ctrl+Enter.
       done();
       if (tab === "quick") return renderQuick(true);
-      if (tab === "sessions" && $("#reply")) { const t = $("#reply"); t.focus(); t.selectionStart = t.selectionEnd = t.value.length; return; }
-      if (k === "Enter" && rows[sel] && rows[sel].url) openURL(rows[sel].url, rows[sel].kind === "mail");
-      return;
+      // the box on screen may still be the last session's: wait for this one's
+      if (tab === "sessions") { if ($("#reply") && $("#detail").dataset.k === rkey(rows[sel])) focusReply(); else wantWrite = rkey(rows[sel]); return; }
+      return act("s0");
     case "n": if (tab === "quick") { done(); return newQuick(); } return;
     case "o": done(); return act("open");
     case "s": done(); return act("s0");
@@ -1329,7 +1342,8 @@ document.addEventListener("keydown", ev => {
     case "D": done(); return stepDep(-1);
     case "?": done(); return help(true);
     case "v": if (tab === "sessions") { done(); store.set("info", !store.get("info", false)); drawInfo(); } return;
-    case "q": case "Escape": done(); return api("/api/close", {});
+    case "q": done(); return api("/api/close", {});
+    case "Escape": done(); wantWrite = ""; if ($("#filter").value) { $("#filter").value = ""; sel = 0; draw(); select(0, true); } return;
   }
   if (/^[1-6]$/.test(k)) { done(); goTab(TABS[+k - 1]); }
 });
