@@ -27,7 +27,7 @@ on any other site cannot set that header without a preflight, and nothing
 here answers one, so it cannot make this server send work to a session.
 """
 import concurrent.futures, fcntl, html, http.server, json, os, re, secrets, shlex, socketserver
-import subprocess, sys, threading, time, urllib.parse
+import shutil, subprocess, sys, threading, time, urllib.parse
 
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -35,6 +35,9 @@ CACHE = os.path.join(HOME, ".cache", "glance")
 FEED = os.path.join(CACHE, "feed.json")
 TOKEN = os.path.join(CACHE, "token")
 PORT = int(os.environ.get("GLANCE_PORT", "21950"))
+# The Chromium this machine has under whatever name: arch has only google-chrome-stable.
+CHROMIUM = next((b for b in ("chromium", "chromium-browser", "google-chrome-stable", "google-chrome")
+                 if shutil.which(b)), "chromium")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
 EVERY = 180  # seconds between refreshes while the server runs
 
@@ -171,7 +174,7 @@ def open_url(body):
     if not re.match(r"^https?://", url):
         raise RuntimeError("not a web address")
     # mail in Firefox, the rest in Chromium: the browsers they are used in
-    browser = "firefox" if body.get("mail") or url.startswith("https://mail.google.com/") else "chromium"
+    browser = "firefox" if body.get("mail") or url.startswith("https://mail.google.com/") else CHROMIUM
     subprocess.Popen([browser, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return {"opened": url}
 

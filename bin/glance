@@ -15,5 +15,9 @@ if ! curl -s -o /dev/null "http://127.0.0.1:$port/"; then
   for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.2; done
 fi
 token=$(cat "$HOME/.cache/glance/token")
-exec chromium --user-data-dir="$HOME/snap/chromium/common/glance" --class=glance \
+# Whichever Chromium this machine has: arch has only google-chrome-stable.
+for b in chromium chromium-browser google-chrome-stable google-chrome; do
+  command -v "$b" >/dev/null 2>&1 && break
+done
+exec "$b" --user-data-dir="$HOME/snap/chromium/common/glance" --class=glance \
   --app="http://127.0.0.1:$port/#$token" --window-size=1500,920 >/dev/null 2>&1
