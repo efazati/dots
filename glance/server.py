@@ -218,14 +218,15 @@ def show(q):
     return det
 
 
-def web(d, *paths, timeout=15):
+def web(d, *paths, timeout=15, body=None):
     """What d's own web page is given, one body per path, asked for on d's
     machine: the page's token is read there and handed to curl on stdin, so it
     is neither on a command line nor on this machine. The page already knows
     what each session is doing, how full it is, its PR and its spend; working
     that out a second time in `deputy glance` would only drift from it."""
     token = "~/.local/share/deputy/users/" + shlex.quote(d["user"]) + "/state/web.token"
-    remote = ("printf 'cookie = \"deputy_web=%s\"\\n' \"$(cat " + token + ")\" | curl -sf -m 10 -H 'X-Deputy: 1' --config - "
+    post = "" if body is None else "-H 'Content-Type: application/json' --data-binary " + shlex.quote(json.dumps(body)) + " "
+    remote = ("printf 'cookie = \"deputy_web=%s\"\\n' \"$(cat " + token + ")\" | curl -sf -m 60 -H 'X-Deputy: 1' --config - " + post
               + " ".join(shlex.quote(d["web"] + p) for p in paths))
     r = subprocess.run(SSH + [d["ssh"], remote], capture_output=True, timeout=timeout)
     if r.returncode != 0:
@@ -239,14 +240,25 @@ SPEND_EVERY = 60
 spend_kept = {}
 
 
-def spend(d):
-    at, got = spend_kept.get(d["name"], (0, {}))
-    if time.time() - at > SPEND_EVERY:
-        rows = json.loads(web(d, "/api/vitals")).get("spend") or []
-        got = {x["id"]: {"win": x.get("conv_window") or 0, "week": x.get("week") or x.get("conv_week") or 0,
-                         "hot": bool(x.get("hot"))} for x in rows if x.get("mine")}
+def vitals(d):
+    """What the foot of Deputy's page shows (weather, cost, CPU, memory, the
+    plan, the hours worked) and each session's share of the plan, as one read."""
+    at, got = spend_kept.get(d["name"], (0, None))
+    if got is None or time.time() - at > SPEND_EVERY:
+        v = json.loads(web(d, "/api/vitals"))
+        w, l = v.get("weather") or {}, v.get("life") or {}
+        got = {"spend": {x["id"]: {"win": x.get("conv_window") or 0, "week": x.get("week") or x.get("conv_week") or 0,
+                                   "hot": bool(x.get("hot"))} for x in v.get("spend") or [] if x.get("mine")},
+               "foot": {k: v.get(k) for k in ("cost_today", "cost_known", "week", "week_known", "session", "session_known",
+                                              "week_reset", "session_reset", "cpu", "mem_used", "mem_total", "account_plan")}
+                       | {"weather": {k: w.get(k) for k in ("temp", "feels", "condition", "place", "min", "max", "rain")} if w else None,
+                          "life": {k: l.get(k) for k in ("all", "total", "own", "remote", "remote_name", "max", "warn")} if l.get("max") else None}}
         spend_kept[d["name"]] = (time.time(), got)
     return got
+
+
+def spend(d):
+    return vitals(d)["spend"]
 
 
 # what a row and its card draw; the rest of the page's answer stays behind
@@ -281,7 +293,7 @@ def detailed(d, rows):
             x["page"]["background"] = {"shells": bg.get("shells", 0), "agents": bg.get("agents", 0), "tokens": bg.get("tokens", 0),
                 "tasks": [{k: t.get(k) for k in ("kind", "title", "started", "tokens", "doing")} | {"title": (t.get("title") or t.get("command") or "")[:120]}
                           for t in bg.get("tasks") or []]}
-        x["asks"] = [{"q": c.get("question", ""), "options": c.get("options") or []}
+        x["asks"] = [{"id": c.get("id", ""), "q": c.get("question", ""), "options": c.get("options") or []}
                      for c in st.get("choices") or [] if c.get("session") == x["id"]]
         x["approvals"] = sum(1 for a in st.get("approvals") or [] if a.get("session") == x["id"])
         x["spend"] = sp.get(x["id"])
@@ -396,6 +408,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.reply(200, feed)
             if u.path == "/api/sessions":
                 return self.reply(200, sessions())
+            if u.path == "/api/vitals":
+                d = by_name(q.get("d", ""))
+                return self.reply(200, vitals(d)["foot"] if d and d["web"] else {})
             if u.path == "/api/face":
                 d = by_name(q.get("d", ""))
                 return self.reply(200, face(d) if d and d["web"] else {})
@@ -422,6 +437,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if u.path == "/api/refresh":
                 refresh()
                 return self.reply(200, load())
+            if u.path in ("/api/choose", "/api/replies"):
+                # a question's button pressed, as on the page; or the ready
+                # replies to Deputy's last message, the page's own suggestions
+                d = by_name(body.get("d", ""))
+                if not d or not d["web"]:
+                    raise RuntimeError("no web page for " + body.get("d", ""))
+                if u.path == "/api/choose":
+                    web(d, "/api/choose", body={"id": body.get("id", ""), "option": int(body.get("option", 0))})
+                    return self.reply(200, {"chosen": True})
+                return self.reply(200, json.loads(web(d, "/api/typing/replies", timeout=70,
+                                                      body={"deputy": body.get("deputy", ""), "hist": body.get("hist") or []}) or b"{}"))
             if u.path == "/api/send":
                 return self.reply(200, send(body))
             if u.path == "/api/open":
