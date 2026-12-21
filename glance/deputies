@@ -1,8 +1,7 @@
-# The Deputies glance asks, one per line: name, ssh target, deputy user,
-# and its web page (what a session's ring, summary, PR and spend are read from,
-# and where o opens it; without it the row has only its title and last words).
-# Each answers `deputy glance` for its own accounts, and glance shows one at a
-# time (d steps through them). A machine with a list of its own keeps it in
+# The Deputies bin/glance opens as desktop apps, one per line: name, ssh
+# target, deputy user, web page. Super+d opens the first, Super+Shift+d the
+# second. The ssh target is used once a month, to read the page's token for
+# its login. A machine with a list of its own keeps it in
 # ~/.config/glance/deputies instead. Names, never LAN addresses: this repo is
 # public and CI fails on one, even in a comment.
 Deputy   deputy@deputy-blade       efazati   https://deputy.efazati.org:7720

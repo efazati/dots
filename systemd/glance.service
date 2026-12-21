@@ -1,9 +1,0 @@
-[Unit]
-Description=glance: what every Deputy in glance/deputies says is waiting, as a page (glance/server.py)
-After=network-online.target
-[Service]
-# %h/bin/glance-server is the link dots-doctor makes into the repo
-ExecStart=/usr/bin/python3 %h/bin/glance-server
-Restart=on-failure
-[Install]
-WantedBy=default.target

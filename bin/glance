@@ -1,24 +1,52 @@
-#!/bin/sh
-# glance: the window on Super+d (glance/server.py has the why).
-# The same key closes it. The server is a user unit (glance.service), started
-# here if it is not up yet, so the first press after a login still works.
-# A Chromium of its own (--user-data-dir) so the window carries class
-# "glance" for i3 to float, and so closing it never closes the browser in
-# use. Under ~/snap/chromium/common: the snap may not write into hidden
-# folders of the home directory.
-if xdotool search --class '^glance$' >/dev/null 2>&1; then
-  exec i3-msg -q '[class="^glance$"] kill'
+#!/bin/bash
+# glance: Deputy's own web page as a desktop app. Super+d shows or hides the
+# first Deputy in glance/deputies (Deputy), Super+Shift+d the second (ISC); a
+# shown one hides the other. Since 21 Dec 2026, his choice: the page glance
+# used to draw itself (glance/index.html) always lagged the web, which had the
+# reply suggestions, the wiki, the GitHub sheet and its keys first.
+#
+# Each Deputy gets a Chromium app window of its own (no address bar, its own
+# profile so the window carries a class i3 can find, and so closing it never
+# touches the browser in use). Hidden windows wait in i3's scratchpad, so the
+# page is there at once, where it was left, instead of loading again.
+#
+# The first time, and every 25 days after (the page's cookie lasts 30), the
+# window opens on /login?t=<the page's token>, read over ssh from that Deputy
+# like everything else glance asks it. The page trades it for its cookie and
+# takes it out of the address at once.
+set -u
+DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+list=$HOME/.config/glance/deputies; [ -f "$list" ] || list=$DOTS/glance/deputies
+n=${1:-1}
+line=$(grep -v '^\s*#' "$list" | awk 'NF >= 4' | sed -n "${n}p")
+[ -n "$line" ] || { notify-send glance "No Deputy number $n in $list"; exit 1; }
+read -r name ssh user web <<<"$line"
+class="glance-$name"
+
+# shown: hide it (the same key closes it)
+if xdotool search --onlyvisible --class "^$class\$" >/dev/null 2>&1; then
+  exec i3-msg -q "[class=\"^$class\$\"] move scratchpad"
 fi
-port=${GLANCE_PORT:-21950}
-if ! curl -s -o /dev/null "http://127.0.0.1:$port/"; then
-  systemctl --user start glance.service
-  for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.2; done
+# the other glance, if it is up, steps aside
+for w in $(xdotool search --onlyvisible --class '^glance-' 2>/dev/null); do
+  i3-msg -q "[id=$w] move scratchpad"
+done
+# hidden: bring it back as it was
+if xdotool search --class "^$class\$" >/dev/null 2>&1; then
+  exec i3-msg -q "[class=\"^$class\$\"] scratchpad show, resize set 1500 920, move position center"
 fi
-token=$(cat "$HOME/.cache/glance/token")
+
+profile=$HOME/snap/chromium/common/glance-$name
+mkdir -p "$profile"
+url=$web/
+if [ -z "$(find "$profile/.logged-in" -mtime -25 2>/dev/null)" ]; then
+  token=$(ssh -o BatchMode=yes -o ConnectTimeout=6 "$ssh" "cat ~/.local/share/deputy/users/$user/state/web.token" 2>/dev/null)
+  if [ -n "$token" ]; then url="$web/login?t=$token"; touch "$profile/.logged-in"; fi
+fi
 # Whichever Chromium this machine has: arch has only google-chrome-stable.
 for b in chromium chromium-browser google-chrome-stable google-chrome; do
   command -v "$b" >/dev/null 2>&1 && break
 done
-# Translate off: the page is Persian, and Chrome asked to translate it each time.
-exec "$b" --user-data-dir="$HOME/snap/chromium/common/glance" --class=glance --disable-features=Translate \
-  --app="http://127.0.0.1:$port/#$token" --window-size=1500,920 >/dev/null 2>&1
+# Translate off: the page is Persian, and Chrome offered to translate it each time.
+exec "$b" --user-data-dir="$profile" --class="$class" --disable-features=Translate \
+  --app="$url" --window-size=1500,920 >/dev/null 2>&1

@@ -202,10 +202,11 @@ bindsym $mod+l exec --no-startup-id ~/bin/lock
 bindsym $mod+$mark+q exec --no-startup-id ~/bin/lock
 # the power menu, the same one as the bar's power icon
 bindsym $mod+Shift+Escape exec --no-startup-id ~/.config/rofi/power
-# glance: Jira, GitHub and mail from every Deputy, a window of its own (glance/server.py)
+# glance: Deputy's web page as a desktop app (bin/glance): Super+d Deputy, Super+Shift+d ISC
 # Super+d since 21 Dec 2026 (was Super+Ctrl+i): one key, used all day
-bindsym $mod+d exec --no-startup-id ~/bin/glance
-for_window [class="^glance$"] floating enable, resize set 1500 920, move position center
+bindsym $mod+d exec --no-startup-id ~/bin/glance 1
+bindsym $mod+Shift+d exec --no-startup-id ~/bin/glance 2
+for_window [class="^glance-"] floating enable, resize set 1500 920, move position center
 
 bindsym $mod+t exec firefox --new-tab --url google.com
 
