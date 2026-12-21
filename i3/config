@@ -440,10 +440,9 @@ exec --no-startup-id "chromium"
 exec --no-startup-id ~/bin/synergy-start.sh
 # exec --no-startup-id "gromit-mpx"
 #exec --no-startup-id "google-chrome"
-# Lock after 3 idle minutes and before suspend: X's own screensaver timer,
-# which xss-lock turns into ~/bin/lock (packaged on Ubuntu and Arch alike,
-# unlike xautolock, whose "lock" never existed anyway).
-exec --no-startup-id xset s 180 180
+# No lock on idle (his ask, 21 Dec): X's screensaver timer is off, so xss-lock
+# only locks before suspend, through ~/bin/lock. $mod+l still locks by hand.
+exec --no-startup-id xset s off
 exec --no-startup-id xss-lock --transfer-sleep-lock -- ~/bin/lock -n
 
 # --- VLC overlay: see-through over everything (picom), one key in and out: $mod+Shift+u
