@@ -70,7 +70,9 @@ PY
 # glance/opener.py), not to a tab of this window. The opener is started here
 # too, for a machine whose dots-doctor has not linked its unit yet.
 systemctl --user is-active -q glance-open.service || systemctl --user start glance-open.service 2>/dev/null
-url=$web/
+# ?glance: the page puts the line of keys along the foot of this window, and
+# remembers it (the profile is this window's alone).
+url=$web/?glance
 if [ -z "$(find "$profile/.logged-in" -mtime -25 2>/dev/null)" ]; then
   token=$(ssh -o BatchMode=yes -o ConnectTimeout=6 "$ssh" "cat ~/.local/share/deputy/users/$user/state/web.token" 2>/dev/null)
   if [ -n "$token" ]; then url="$web/login?t=$token"; touch "$profile/.logged-in"; fi
