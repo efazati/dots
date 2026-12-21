@@ -1,5 +1,5 @@
 #!/bin/sh
-# glance: the window on Super+Ctrl+i (glance/server.py has the why).
+# glance: the window on Super+d (glance/server.py has the why).
 # The same key closes it. The server is a user unit (glance.service), started
 # here if it is not up yet, so the first press after a login still works.
 # A Chromium of its own (--user-data-dir) so the window carries class
@@ -19,5 +19,6 @@ token=$(cat "$HOME/.cache/glance/token")
 for b in chromium chromium-browser google-chrome-stable google-chrome; do
   command -v "$b" >/dev/null 2>&1 && break
 done
-exec "$b" --user-data-dir="$HOME/snap/chromium/common/glance" --class=glance \
+# Translate off: the page is Persian, and Chrome asked to translate it each time.
+exec "$b" --user-data-dir="$HOME/snap/chromium/common/glance" --class=glance --disable-features=Translate \
   --app="http://127.0.0.1:$port/#$token" --window-size=1500,920 >/dev/null 2>&1

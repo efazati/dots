@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """glance: what is waiting, from every Deputy, as a page of its own.
 
-Super+Ctrl+i (bin/glance) opens it in a Chromium window of its own; the same
+Super+d (bin/glance) opens it in a Chromium window of its own; the same
 key closes it. This is the server behind that page, on 127.0.0.1 only:
 
   GET  /                 the page (glance/index.html)

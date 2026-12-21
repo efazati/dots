@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" translate="no">
 <head>
 <meta charset="utf-8">
+<!-- the page is Persian on purpose: Chrome offered to translate it on every load -->
+<meta name="google" content="notranslate">
 <title>glance</title>
 <style>
 :root {
@@ -1170,7 +1172,7 @@ const KEYS = [
   ["خواندن", [["Space  Shift+Space", "یک صفحه پایین / بالا"], ["J  K", "کمی پایین / بالا"], ["Ctrl+D  Ctrl+U", "نیم صفحه پایین / بالا"], ["f", "روی هر لینک یک حرف می‌گذارد؛ همان حرف بازش می‌کند"]]],
   ["تیکت، PR و ایمیل", [["Enter  o", "باز کردن در مرورگر"], ["s", "سپردن پیشنهاد اول به یک سشن"], ["Alt+1  …  9", "سپردن پیشنهاد چندم"], ["e", "کار دلخواه برای یک سشن"], ["Alt+←  Alt+→  Alt+1…9", "انتخاب سشن در پنجره‌ی فرستادن"]]],
   ["Quick", [["Alt+1  …  8", "خلاصه، گرامر، بهتر، کوتاه‌تر، انگلیسی، فارسی، جواب، توضیح"], ["i  Enter", "رفتن به کادر متن"], ["Esc", "بیرون آمدن از کادر"], ["Tab", "رفت‌وآمد بین متن و دستور"], ["Enter", "اجرای دستور نوشته‌شده"], ["Ctrl+Enter", "اجرای دستور، یا بهتر کردن متن"], ["n", "متن تازه"], ["Alt+C  Alt+U", "کپی جواب / ادامه روی جواب"]]],
-  ["پنجره", [["F1  ?", "همین راهنما"], ["r", "تازه کردن همه"], ["Esc  q", "بستن glance"], ["Super+Ctrl+i", "باز و بسته کردن glance از هر جا"]]],
+  ["پنجره", [["F1  ?", "همین راهنما"], ["r", "تازه کردن همه"], ["Esc  q", "بستن glance"], ["Super+d", "باز و بسته کردن glance از هر جا"]]],
 ];
 $("#help").innerHTML = `<div class="sheet" dir="rtl"><h2>کلیدهای glance</h2><div class="keys">${KEYS.map(([h, ks]) => `<div><h3>${h}</h3>${ks.map(([k, w]) => `<div class="k"><span class="ks" dir="ltr">${k.split(/ {2,}/).map(x => x === "…" || x === "یا" ? x : `<kbd>${esc(x)}</kbd>`).join(" ")}</span><span>${esc(w)}</span></div>`).join("")}</div>`).join("")}</div><div class="row-end"><span class="hint">با کیبورد فارسی هم همین‌هاست. هر کلیدی این را می‌بندد.</span></div></div>`;
 const help = on => $("#help").classList.toggle("on", on);
