@@ -360,6 +360,7 @@ body, button, input, textarea { font-family: "Vazirmatn", "Noto Sans", "Inter", 
 #sugg { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } .sg { background: #1d2a3a; color: var(--fg); } .sg:hover { background: #24344a; } .sg.wait { opacity: .5; }
 section > h3 { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
 .t-blue { color: var(--blue); }
+body.answering .ask .opt { outline: 2px solid #e69a2e; }
 </style>
 </head>
 <body>
@@ -596,7 +597,7 @@ function drawAsks(r) {
   const el = $("#asks");
   if (!el || !r || r.kind !== "session" || rkey(rows[sel]) !== rkey(r)) return;
   const x = r.x || {}; let k = 0;
-  const h = (x.asks || []).map(a => `<div class="ask"><b dir="auto">❓ ${esc(a.q)}</b><div class="opts">${a.options.map((o, i) => { k++; return `<button class="opt" data-ask="${esc(a.id)}" data-opt="${i}" dir="auto">${esc(o)}${k <= 9 ? `<kbd>Alt+${k}</kbd>` : ""}</button>`; }).join("")}</div></div>`).join("")
+  const h = (x.asks || []).map(a => `<div class="ask"><b dir="auto">❓ ${esc(a.q)}</b><div class="opts">${a.options.map((o, i) => { k++; return `<button class="opt" data-ask="${esc(a.id)}" data-opt="${i}" dir="auto">${esc(o)}${k <= 9 ? `<kbd>a ${k}</kbd>` : ""}</button>`; }).join("")}</div></div>`).join("")
     + (x.approvals ? `<div class="ask"><b>${fa(x.approvals)} تأیید منتظر توست؛ o در وب بازش می‌کند</b></div>` : "");
   if (el._h === h) return;
   el._h = h; el.innerHTML = h;
@@ -619,7 +620,7 @@ async function readySuggest(r, d) {
   const draw = () => {
     if (rkey(rows[sel]) !== rkey(r) || !$("#sugg")) return;
     const got = replies[key];
-    $("#sugg").innerHTML = got === "…" ? `<span class="sg wait">پیشنهاد جواب…</span>` : (got || []).slice(0, 6).map((t, i) => `<button class="sg" data-sg="${i}" dir="auto">${esc(t)}<kbd>Alt+Shift+${i + 1}</kbd></button>`).join("");
+    $("#sugg").innerHTML = got === "…" ? `<span class="sg wait">پیشنهاد جواب…</span>` : (got || []).slice(0, 6).map((t, i) => `<button class="sg" data-sg="${i}" dir="auto">${esc(t)}<kbd>Alt+${i + 1}</kbd></button>`).join("");
     $("#sugg")._list = got;
   };
   if (!(key in replies)) {
@@ -1020,7 +1021,7 @@ function counts() {
 const TABFA = { sessions: "سشن‌ها", quick: "Quick", jira: "Jira", activity: "فعالیت", github: "GitHub", mail: "ایمیل" };
 function drawBar() {
   const k = (key, what) => `<span><kbd dir="ltr">${key}</kbd> ${what}</span>`;
-  const here = { sessions: [k("Enter", "نوشتن"), k("Alt+N", "جواب سؤال"), k("Alt+Shift+N", "جواب پیشنهادی"), k("v", "جزئیات"), k("x", "باز کردن پیام‌ها"), k("f", "لینک‌ها"), k("o", "وب")], quick: [k("i", "نوشتن"), k("Alt+1…8", "کار"), k("Alt+C", "کپی"), k("n", "تازه")] }[tab]
+  const here = { sessions: [k("Enter", "نوشتن"), k("Alt+N", "جواب پیشنهادی"), k("a N", "جواب سؤال"), k("v", "جزئیات"), k("x", "باز کردن پیام‌ها"), k("f", "لینک‌ها"), k("o", "وب")], quick: [k("i", "نوشتن"), k("Alt+1…8", "کار"), k("Alt+C", "کپی"), k("n", "تازه")] }[tab]
     || [k("o", "باز کردن"), k("s", "به یک سشن"), k("f", "لینک‌ها")];
   $("#bar").innerHTML = `<span><b style="color:${depColor(curDep())}">● ${esc(curDep() || "—")}</b> · ${esc(TABFA[tab])}</span>${k("j/k", "جابه‌جایی")}${k("Alt+←/→", "تب")}${k("d", "Deputy / ISC")}${here.join("")}<span class="sp"></span>${k("F1", "همه‌ی کلیدها")}`;
 }
@@ -1165,7 +1166,7 @@ const KEYS = [
   ["جابه‌جایی", [["j  k  ↓  ↑", "ردیف بعدی / قبلی"], ["g  G", "اولین / آخرین ردیف"], ["PgDn  PgUp", "هشت ردیف پایین / بالا"],
     ["1  …  6", "سشن‌ها، Quick، Jira، Activity، GitHub، Mail"], ["Tab  ←  →  Alt+←  Alt+→", "تب بعدی / قبلی؛ با Alt حتی وسط نوشتن"], ["d  D", "Deputy بعدی / قبلی (Deputy، ISC)"], ["/", "جست‌وجو؛ Enter نگه می‌دارد، Esc پاک می‌کند"]]],
   ["سشن", [["Enter  i", "نوشتن به همین سشن"], ["Ctrl+Enter", "فرستادن"], ["Alt+A  Ctrl+V", "پیوست فایل یا عکس"], ["Alt+Backspace", "برداشتن آخرین پیوست"],
-    ["Esc", "بیرون آمدن از نوشتن (متن می‌ماند)"], ["v", "خلاصه، کانتکست و پلن بالای گفتگو"], ["Alt+1 … 9", "جواب دادن به سؤال دکمه‌دار سشن"], ["Alt+Shift+1 … 6", "گذاشتن جواب پیشنهادی در کادر"], ["x", "باز کردن پیام‌های تاشده"], ["o", "باز کردن سشن در وب"]]],
+    ["Esc", "بیرون آمدن از نوشتن (متن می‌ماند)"], ["v", "خلاصه، کانتکست و پلن بالای گفتگو"], ["Alt+1 … 6", "گذاشتن جواب پیشنهادی در کادر (نمی‌فرستد)"], ["a  بعد  1 … 9", "جواب سؤال دکمه‌دار؛ همان لحظه فرستاده می‌شود"], ["x", "باز کردن پیام‌های تاشده"], ["o", "باز کردن سشن در وب"]]],
   ["خواندن", [["Space  Shift+Space", "یک صفحه پایین / بالا"], ["J  K", "کمی پایین / بالا"], ["Ctrl+D  Ctrl+U", "نیم صفحه پایین / بالا"], ["f", "روی هر لینک یک حرف می‌گذارد؛ همان حرف بازش می‌کند"]]],
   ["تیکت، PR و ایمیل", [["Enter  o", "باز کردن در مرورگر"], ["s", "سپردن پیشنهاد اول به یک سشن"], ["Alt+1  …  9", "سپردن پیشنهاد چندم"], ["e", "کار دلخواه برای یک سشن"], ["Alt+←  Alt+→  Alt+1…9", "انتخاب سشن در پنجره‌ی فرستادن"]]],
   ["Quick", [["Alt+1  …  8", "خلاصه، گرامر، بهتر، کوتاه‌تر، انگلیسی، فارسی، جواب، توضیح"], ["i  Enter", "رفتن به کادر متن"], ["Esc", "بیرون آمدن از کادر"], ["Tab", "رفت‌وآمد بین متن و دستور"], ["Enter", "اجرای دستور نوشته‌شده"], ["Ctrl+Enter", "اجرای دستور، یا بهتر کردن متن"], ["n", "متن تازه"], ["Alt+C  Alt+U", "کپی جواب / ادامه روی جواب"]]],
@@ -1189,6 +1190,7 @@ function latin(e) {
 }
 
 let hints = null; // letter → link, while "f" is on
+let answering = false; // after a, until the number
 function showHints() {
   const links = [...document.querySelectorAll("#detail a[href]")].filter(a => a.getAttribute("href") !== "#").slice(0, 26);
   if (!links.length) return toast("لینکی اینجا نیست");
@@ -1219,6 +1221,14 @@ document.addEventListener("keydown", ev => {
   const e = latin(ev);
   if ($("#help").classList.contains("on")) { e.preventDefault(); help(false); return; }
   if (e.key === "F1") { e.preventDefault(); clearHints(); help(true); return; }
+  // a, then a number: a question's answer. Two keys on purpose: it is sent at
+  // once, and Alt+Shift, tried first, also switches the keyboard's language.
+  if (answering) {
+    e.preventDefault(); answering = false; document.body.classList.remove("answering");
+    const m = /^Digit([1-9])$/.exec(e.code) || /^([1-9])$/.exec(e.key);
+    if (m) choose(document.querySelectorAll("#asks .opt")[+m[1] - 1]);
+    return;
+  }
   if (hints) {
     e.preventDefault();
     const a = hints[e.key.toLowerCase()];
@@ -1248,7 +1258,7 @@ document.addEventListener("keydown", ev => {
   if (el && el.id === "reply" && e.altKey && /^Digit[1-9]$/.test(e.code)) {
     e.preventDefault();
     const i = +e.code.slice(5) - 1;
-    return e.shiftKey ? useSuggest(i) : choose(document.querySelectorAll("#asks .opt")[i]);
+    return useSuggest(i);
   }
   if (el && el.id === "reply") {
     if (e.altKey && e.key === "a") { e.preventDefault(); pickFiles(rows[sel]); return; }
@@ -1276,8 +1286,7 @@ document.addEventListener("keydown", ev => {
   if (e.altKey && tab === "sessions" && /^Digit[1-9]$/.test(e.code)) {
     e.preventDefault();
     const i = +e.code.slice(5) - 1;
-    if (e.shiftKey) return useSuggest(i);
-    return choose(document.querySelectorAll("#asks .opt")[i]);
+    return useSuggest(i);
   }
   if (e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); act("s" + (+e.key - 1)); return; }
   if (e.altKey) return;
@@ -1297,6 +1306,7 @@ document.addEventListener("keydown", ev => {
     case "K": done(); return scrollDetail(-90);
     case "x": done(); document.querySelectorAll("#detail .msg.long").forEach(m => m.classList.remove("long")); return;
     case "f": done(); return showHints();
+    case "a": if (tab === "sessions" && document.querySelector("#asks .opt")) { done(); answering = true; document.body.classList.add("answering"); toast("شماره‌ی گزینه را بزن، Esc لغو"); } return;
     case "/": done(); return $("#filter").focus();
     case "i": case "Enter":
       done();
