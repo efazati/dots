@@ -23,17 +23,33 @@ line=$(grep -v '^\s*#' "$list" | awk 'NF >= 4' | sed -n "${n}p")
 read -r name ssh user web <<<"$line"
 class="glance-$name"
 
+# Where each glance window is, asked of i3, not xdotool: xdotool --onlyvisible
+# missed the ISC window outright (21 Dec 2026), and a hidden one is in i3's
+# scratchpad, which only i3 can tell. Prints "<class> <shown|hidden>"; one on
+# another workspace counts as hidden, so the key brings it here.
+where() {
+  here=$(i3-msg -t get_workspaces | python3 -c 'import json,sys; print(next(w["name"] for w in json.load(sys.stdin) if w["focused"]))')
+  i3-msg -t get_tree | HERE="$here" python3 -c '
+import json, os, sys
+def walk(n, ws=""):
+    if n.get("type") == "workspace": ws = n.get("name", "")
+    c = (n.get("window_properties") or {}).get("class", "")
+    if c.startswith("glance-"): print(c, "shown" if ws == os.environ["HERE"] else "hidden")
+    for k in n.get("nodes", []) + n.get("floating_nodes", []): walk(k, ws)
+walk(json.load(sys.stdin))'
+}
+state=$(where)
 # shown: hide it (the same key closes it)
-if xdotool search --onlyvisible --class "^$class\$" >/dev/null 2>&1; then
+if grep -qx "$class shown" <<<"$state"; then
   exec i3-msg -q "[class=\"^$class\$\"] move scratchpad"
 fi
 # the other glance, if it is up, steps aside
-for w in $(xdotool search --onlyvisible --class '^glance-' 2>/dev/null); do
-  i3-msg -q "[id=$w] move scratchpad"
+for c in $(awk '$2 == "shown" {print $1}' <<<"$state"); do
+  i3-msg -q "[class=\"^$c\$\"] move scratchpad"
 done
 # hidden: bring it back as it was
-if xdotool search --class "^$class\$" >/dev/null 2>&1; then
-  exec i3-msg -q "[class=\"^$class\$\"] scratchpad show, resize set 1500 920, move position center"
+if grep -qx "$class hidden" <<<"$state"; then
+  exec i3-msg -q "[class=\"^$class\$\"] move scratchpad, scratchpad show, resize set 1500 920, move position center"
 fi
 
 profile=$HOME/snap/chromium/common/glance-$name
