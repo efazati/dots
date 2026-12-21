@@ -164,6 +164,13 @@ for f in "$DOTS"/fonts/*.ttf "$PRIV"/fonts/*.ttf; do
 done
 [ -n "$newfont" ] && fc-cache -f "$fdir" >/dev/null 2>&1
 
+# 3d. Dark, said where apps ask. The GTK theme was Adwaita-dark, but the
+# desktop's colour-scheme stayed "default", and that is what Chromium (and so
+# glance, Deputy's page) reads for dark or light: it came up white.
+if command -v gsettings >/dev/null 2>&1 && [ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" != "'prefer-dark'" ]; then
+  gsettings set org.gnome.desktop.interface color-scheme prefer-dark 2>/dev/null && fixed+=("dark colour-scheme")
+fi
+
 # 4. packages: named, not installed (that takes a password)
 for d in "${deps[@]}"; do
   read -r cmd p_pac p_apt <<<"$d"
