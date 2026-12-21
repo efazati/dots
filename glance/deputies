@@ -1,6 +1,8 @@
-# The Deputies glance asks, one per line: name, ssh target, deputy user.
+# The Deputies glance asks, one per line: name, ssh target, deputy user, and
+# the address of its web page (optional: without it a session has no link).
 # Each answers `deputy glance` for its own accounts; rows show side by side,
 # tagged with the name when there is more than one. A machine with a list of
-# its own keeps it in ~/.config/glance/deputies instead.
-home   deputy@deputy-blade      efazati
-# isc  efazati@192.168.55.136   efazati   # once this laptop has a key there and isc runs a deputy with glance
+# its own keeps it in ~/.config/glance/deputies instead. Names, never LAN
+# addresses: this repo is public and CI fails on one, even in a comment.
+home   deputy@deputy-blade       efazati   https://deputy.efazati.org:7720
+isc    efazati@isc.efazati.org   efazati   https://isc.efazati.org:7720

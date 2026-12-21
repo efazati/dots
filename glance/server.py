@@ -40,6 +40,9 @@ CHROMIUM = next((b for b in ("chromium", "chromium-browser", "google-chrome-stab
                  if shutil.which(b)), "chromium")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
 EVERY = 180  # seconds between refreshes while the server runs
+# ... and while a Deputy does not answer. The first round after a boot runs
+# before the network has names, and used to leave an error up for 3 minutes.
+RETRY = 20
 
 try:
     import markdown
@@ -49,7 +52,7 @@ except ImportError:  # the page still works, as plain text
 
 # ---------------------------------------------------------------- deputies
 def deputies():
-    """name, ssh target, deputy user: ~/.config/glance/deputies when this
+    """name, ssh target, deputy user, web page: ~/.config/glance/deputies when this
     machine has its own list, else the dots' one."""
     for path in (os.path.join(HOME, ".config", "glance", "deputies"), os.path.join(HERE, "deputies")):
         if os.path.exists(path):
@@ -57,7 +60,8 @@ def deputies():
             for line in open(path):
                 f = line.split("#")[0].split()
                 if len(f) >= 3:
-                    out.append({"name": f[0], "ssh": f[1], "user": f[2]})
+                    out.append({"name": f[0], "ssh": f[1], "user": f[2],
+                                "web": f[3].rstrip("/") if len(f) > 3 else ""})
             return out
     return []
 
@@ -97,7 +101,11 @@ def refresh():
 
     def one(d):
         try:
-            return d["name"], json.loads(run_on(d, "glance"))
+            f = json.loads(run_on(d, "glance"))
+            f["web"] = d["web"]
+            for s in f.get("sessions") or []:
+                s["last_html"] = md(s.get("last"))
+            return d["name"], f
         except Exception as e:
             # keep what that Deputy said last rather than blank its rows
             prev = dict(old.get(d["name"], {}))
@@ -119,7 +127,8 @@ def refresher():
             refresh()
         except Exception as e:
             print("refresh:", e, file=sys.stderr)
-        time.sleep(EVERY)
+        down = any(f.get("unreachable") for f in load().get("deputies", {}).values())
+        time.sleep(RETRY if down else EVERY)
 
 
 # ------------------------------------------------------------------ a row
