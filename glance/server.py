@@ -6,6 +6,8 @@ key closes it. This is the server behind that page, on 127.0.0.1 only:
 
   GET  /                 the page (glance/index.html)
   GET  /api/feed         every Deputy's `deputy glance`, from the cache
+  GET  /api/sessions     every Deputy's sessions now, with what its own web page
+                         shows of each (state, context, PR, spend)
   POST /api/refresh      ask them all again now
   GET  /api/sessions     every Deputy's sessions alone, asked fresh (half a
                          second): the page asks every few seconds
@@ -32,7 +34,7 @@ to the window in the address's #fragment (which no request carries). A page
 on any other site cannot set that header without a preflight, and nothing
 here answers one, so it cannot make this server send work to a session.
 """
-import concurrent.futures, fcntl, fnmatch, html, http.server, json, os, re, secrets, shlex, socketserver
+import base64, concurrent.futures, fcntl, fnmatch, html, http.server, json, os, re, secrets, shlex, socketserver
 import shutil, subprocess, sys, threading, time, urllib.parse
 
 HOME = os.path.expanduser("~")
@@ -66,7 +68,8 @@ def deputies():
             for line in open(path):
                 f = line.split("#")[0].split()
                 if len(f) >= 3:
-                    out.append({"name": f[0], "ssh": f[1], "user": f[2]})
+                    out.append({"name": f[0], "ssh": f[1], "user": f[2],
+                                "web": f[3].rstrip("/") if len(f) > 3 else ""})
             return out
     return []
 
@@ -215,10 +218,95 @@ def show(q):
     return det
 
 
+def web(d, *paths, timeout=15):
+    """What d's own web page is given, one body per path, asked for on d's
+    machine: the page's token is read there and handed to curl on stdin, so it
+    is neither on a command line nor on this machine. The page already knows
+    what each session is doing, how full it is, its PR and its spend; working
+    that out a second time in `deputy glance` would only drift from it."""
+    token = "~/.local/share/deputy/users/" + shlex.quote(d["user"]) + "/state/web.token"
+    remote = ("printf 'cookie = \"deputy_web=%s\"\\n' \"$(cat " + token + ")\" | curl -sf -m 10 -H 'X-Deputy: 1' --config - "
+              + " ".join(shlex.quote(d["web"] + p) for p in paths))
+    r = subprocess.run(SSH + [d["ssh"], remote], capture_output=True, timeout=timeout)
+    if r.returncode != 0:
+        raise RuntimeError("its page did not answer (curl %d)" % r.returncode)
+    return r.stdout
+
+
+# The spend is points of the plan and moves slowly, and /api/vitals reads the
+# whole machine: once a minute is plenty beside a list asked every 5 s.
+SPEND_EVERY = 60
+spend_kept = {}
+
+
+def spend(d):
+    at, got = spend_kept.get(d["name"], (0, {}))
+    if time.time() - at > SPEND_EVERY:
+        rows = json.loads(web(d, "/api/vitals")).get("spend") or []
+        got = {x["id"]: {"win": x.get("conv_window") or 0, "week": x.get("week") or x.get("conv_week") or 0,
+                         "hot": bool(x.get("hot"))} for x in rows if x.get("mine")}
+        spend_kept[d["name"]] = (time.time(), got)
+    return got
+
+
+# what a row and its card draw; the rest of the page's answer stays behind
+PAGE = ("state", "step", "since", "summary", "doing", "context", "model", "fresh", "queued", "work",
+        "agent_count", "agent_tokens", "autopilot", "tasks")
+
+
+def detailed(d, rows):
+    """The sessions with what the web page shows of each. Any part that fails
+    is left out: the list itself never waits on it."""
+    if not d["web"]:
+        return rows
+    with concurrent.futures.ThreadPoolExecutor() as ex:
+        st, sp = ex.submit(web, d, "/api/state"), ex.submit(spend, d)
+        try:
+            st = json.loads(st.result())
+        except Exception as e:
+            print("page of", d["name"] + ":", e, file=sys.stderr)
+            st = {}
+        try:
+            sp = sp.result()
+        except Exception as e:
+            print("spend of", d["name"] + ":", e, file=sys.stderr)
+            sp = {}
+    by = {x.get("id"): x for x in st.get("sessions") or []}
+    for x in rows:
+        p = by.get(x["id"]) or {}
+        x["url"] = d["web"] + "/chats/" + urllib.parse.quote(x["id"])
+        x["page"] = {k: p[k] for k in PAGE if p.get(k)}
+        bg = p.get("background") or {}
+        if bg:
+            x["page"]["background"] = {"shells": bg.get("shells", 0), "agents": bg.get("agents", 0), "tokens": bg.get("tokens", 0),
+                "tasks": [{k: t.get(k) for k in ("kind", "title", "started", "tokens", "doing")} | {"title": (t.get("title") or t.get("command") or "")[:120]}
+                          for t in bg.get("tasks") or []]}
+        x["asks"] = [{"q": c.get("question", ""), "options": c.get("options") or []}
+                     for c in st.get("choices") or [] if c.get("session") == x["id"]]
+        x["approvals"] = sum(1 for a in st.get("approvals") or [] if a.get("session") == x["id"])
+        x["spend"] = sp.get(x["id"])
+        if x["id"] == "main":
+            x["name"] = (st.get("assistant") or {}).get("name") or ""
+    return rows
+
+
+faces = {}
+
+
+def face(d):
+    """The assistant's own picture, for main's row, as a data: address (an
+    <img> cannot carry this server's token). Asked once per run."""
+    if d["name"] not in faces:
+        b = web(d, "/assistant-photo")
+        kind = "image/png" if b[:4] == b"\x89PNG" else "image/webp" if b[8:12] == b"WEBP" else "image/jpeg"
+        faces[d["name"]] = "data:" + kind + ";base64," + base64.b64encode(b).decode()
+    return {"face": faces[d["name"]]}
+
+
 def sessions():
     def one(d):
         try:
-            return d["name"], unhidden(json.loads(run_on(d, "glance", "sessions", timeout=15)))
+            return d["name"], detailed(d, unhidden(json.loads(run_on(d, "glance", "sessions", timeout=15))))
         except Exception as e:
             return d["name"], {"error": str(e)[:300]}
     with concurrent.futures.ThreadPoolExecutor() as ex:
@@ -308,6 +396,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.reply(200, feed)
             if u.path == "/api/sessions":
                 return self.reply(200, sessions())
+            if u.path == "/api/face":
+                d = by_name(q.get("d", ""))
+                return self.reply(200, face(d) if d and d["web"] else {})
             if u.path == "/api/show":
                 return self.reply(200, show(q))
         except Exception as e:

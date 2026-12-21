@@ -274,18 +274,52 @@ body { flex-direction: row; }
 .rail-keys kbd { font: 11px "DejaVu Sans Mono", monospace; color: var(--faint); border: 1px solid var(--edge); border-radius: 4px; padding: 0 5px; }
 .dep { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
 
-/* sessions: the id in a ring of its state */
-.srow { display: flex; gap: 12px; align-items: flex-start; }
-.sbody { flex: 1; min-width: 0; }
-.srow .r1 .title { font-size: 14px; }
-.srow .r2, .srow .r3 { margin-left: 0; }
-.sav { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font: 600 12px "DejaVu Sans Mono", monospace;
-  background: var(--card); color: var(--dim); box-shadow: inset 0 0 0 2px var(--edge2); margin-top: 1px; }
-.sav.free { box-shadow: inset 0 0 0 2px #3f6b37; color: var(--green); }
-.sav.busy { box-shadow: inset 0 0 0 2px var(--orange); color: var(--orange); animation: ring 1.6s ease-in-out infinite; }
-.sav.down { box-shadow: inset 0 0 0 2px #6b2f35; color: var(--red); }
-.row.on .sav.idle { color: var(--fg); box-shadow: inset 0 0 0 2px var(--accent-edge); }
-@keyframes ring { 50% { box-shadow: inset 0 0 0 2px var(--orange), 0 0 0 4px rgba(245, 166, 91, .14); } }
+/* sessions: as on Deputy's own page (app.css: .ring, .av, .row, .sumcard) */
+:root { --track: #2b313c; }
+.srow { display: flex; gap: 12px; align-items: flex-start; } .sbody { flex: 1; min-width: 0; } .srow .r2, .srow .r3 { margin-left: 0; }
+.wrow { display: flex; gap: 14px; align-items: center; }
+.ring { width: 54px; height: 54px; border-radius: 50%; padding: 2.5px; background: var(--track); flex: none; position: relative; }
+.av2 { width: 100%; height: 100%; border-radius: 50%; border: 2.5px solid var(--bg); display: grid; place-items: center; color: #fff; font: 700 15.5px "Inter", "Noto Sans", sans-serif; letter-spacing: .3px; position: relative; }
+.row.on .av2 { border-color: var(--sel); } #info .av2 { border-color: var(--pane); }
+.av2.gone { filter: grayscale(1); opacity: .6; }
+.av2 .pic { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; min-width: 0; }
+.av2 .job { position: absolute; left: -7px; top: -7px; width: 23px; height: 23px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+.spf { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); background: #e5534b; color: #fff; font: 700 10.5px/15px "Inter", "Noto Sans", sans-serif; padding: 0 5px; border-radius: 8px; border: 2px solid var(--bg); white-space: nowrap; }
+.mid { flex: 1; min-width: 0; }
+.wrow .top { display: flex; gap: 10px; align-items: baseline; }
+.wrow .name { flex: 1; font-weight: 650; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.wrow .when { color: var(--faint); font-size: 12px; }
+.about { font-size: 13.5px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.bot { display: flex; gap: 8px; align-items: center; margin-top: 1px; }
+.sub { flex: 1; min-width: 0; color: var(--dim); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.sub.live { color: var(--blue); } .doing { color: var(--faint); font-size: 12.5px; }
+.dots::after { content: "..."; display: inline-block; width: 1.1em; overflow: hidden; vertical-align: bottom; animation: dots 1.4s steps(4) infinite; font-style: normal; } @keyframes dots { from { width: 0; } }
+.count { background: #e69a2e; color: #1a1205; border-radius: 11px; min-width: 21px; height: 21px; padding: 0 6px; font: 700 12px/21px "Inter", sans-serif; text-align: center; flex: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.chip3 { font-size: 11.5px; line-height: 19px; padding: 0 8px; border-radius: 9px; background: #222833; color: var(--dim); white-space: nowrap; } a.chip3 { color: var(--blue); }
+.chip3.ok { color: #6ac46a; } .chip3.bad { color: #ef7a73; } .chip3.warn { color: #e69a2e; }
+.row { position: relative; } .row + .row .wrow::before { content: ""; position: absolute; top: -1px; left: 82px; right: 14px; height: 1px; background: var(--edge); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 3px; background: var(--blue); }
+.row.on .wrow::before, .row.on + .row .wrow::before { display: none; }
+#info { position: sticky; top: 0; z-index: 3; background: var(--pane); border-bottom: 1px solid var(--edge); padding: 14px 40px 12px; font-size: 13px; }
+#info .ihead { display: flex; gap: 14px; align-items: center; } #info .ring { width: 46px; height: 46px; } #info .av2 { font-size: 13px; } #info .job { width: 19px; height: 19px; }
+.iname { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.isub { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sms { flex: none; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; padding: 2px 11px; border-radius: 11px; background: #222833; color: var(--dim); }
+.sms.work { color: #6ac46a; background: rgba(106, 196, 106, .13); } .sms.work i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: blink 1.4s infinite; }
+.sms.wait { color: #e69a2e; background: rgba(230, 154, 46, .14); } .sms.bad { color: var(--red); }
+.isum { margin-top: 10px; } .isum p { margin: 0; line-height: 1.7; } .isum p + p { color: var(--dim); }
+.bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 10px; }
+.smh { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--faint); } .smh bdi { color: var(--fg); font-weight: 650; } .smh small { color: var(--faint); font-weight: 400; }
+.smb { height: 5px; border-radius: 3px; background: var(--track); overflow: hidden; margin-top: 3px; } .smb i { display: block; height: 100%; border-radius: 3px; background: var(--blue); }
+.smb i.ok { background: #6ac46a; } .smb i.warn { background: #e69a2e; } .smb i.bad { background: #e5534b; }
+#info .chips { margin-top: 10px; }
+.bgt { display: flex; gap: 8px; margin-top: 5px; font-size: 12.5px; color: var(--dim); } .bgt .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bgt .what:nth-child(2) { flex-shrink: 0; max-width: 55%; }
+.ask { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(230, 154, 46, .1); display: flex; flex-direction: column; gap: 3px; } .ask .opt { color: var(--dim); }
+#help .sheet { width: 1080px; max-width: 94vw; max-height: 94vh; overflow-y: auto; font-family: "Vazirmatn", "Noto Sans", sans-serif; } #help h3 { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--blue); }
+#help, #composer { z-index: 10; }
+.keys .k { align-items: center; margin: 5px 0; } .keys .ks { flex: 0 0 205px; text-align: right; }
+.keys kbd { display: inline-block; flex: none; background: #222833; border: 1px solid var(--edge2); border-bottom-width: 2px; border-radius: 5px; padding: 0 7px; line-height: 19px; }
 .qav { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--accent-bg); color: var(--blue); font: 700 13px "Inter", "Vazirmatn", sans-serif; }
 
 /* quick: text, what to do, then the answer, stacked beside its history */
@@ -311,7 +345,7 @@ body.quick-on #list { display: block; }
   <span id="errors"></span>
   <span id="fresh"></span>
   <button class="icon-btn" id="refresh" title="Ask every Deputy again (r)">↻</button>
-  <button class="icon-btn" id="keys" title="Keys (?)">?</button>
+  <button class="icon-btn" id="keys" title="Keys (F1 or ?)">?</button>
 </header>
 <div class="panes">
   <div id="list"></div>
@@ -426,18 +460,93 @@ function state(x) {
   if (x.free) return ["●", "t-green", "free"];
   return ["○", "t-faint", "idle"];
 }
+// A session looks here as it does on Deputy's own page (internal/web core.js:
+// avatar, ringBg, renderList, rowStats): the same face and colour for the same
+// id, the ring for how full its context is, the sticker for what it is up to.
+// Two pictures of one session that differ have to be matched up by reading.
+const GRADIENTS = [["#ff885e", "#ff516a"], ["#ffcd6a", "#ffa85c"], ["#82b1ff", "#665fff"], ["#a0de7e", "#54cb68"], ["#53edd6", "#28c9b7"], ["#72d5fd", "#2a9ef1"], ["#e0a2f3", "#d669ed"]];
+const hash = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const tokens = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : Math.round(n / 1000) + "k";
+const pct = v => (v >= 10 ? Math.round(v) : v.toFixed(1)) + "%";
+const level = p => p > 60 ? "bad" : p > 30 ? "warn" : "ok";
+const RING = { ok: "#6ac46a", warn: "#e69a2e", bad: "#e5534b" };
+const modelName = id => { const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id || ""); return m ? m[1][0].toUpperCase() + m[1].slice(1) + " " + m[2] + (m[3] ? "." + m[3] : "") : id; };
+const faces = {}; // main's picture, by Deputy
+async function loadFace(d) {
+  if (d in faces) return;
+  faces[d] = "";
+  try { faces[d] = (await api("/api/face?d=" + encodeURIComponent(d))).face || ""; if (faces[d] && tab === "sessions") { draw(true); drawInfo(); } } catch (e) {}
+}
+const waits = x => (x.asks || []).length + (x.approvals || 0);
+function mood(x) { // the page's sticker: rocket, sprout or asleep
+  const p = x.page || {};
+  return !x.running ? "" : x.busy || p.state === "working" || p.queued ? "work" : x.free || p.fresh ? "fresh" : "rest";
+}
+function avatar(x, dname) {
+  const p = x.page || {}, [a, b] = GRADIENTS[hash(x.id) % GRADIENTS.length], c = p.context ? Math.min(100, p.context / 1e4) : 0, m = mood(x), sp = x.spend;
+  if (x.id === "main") loadFace(dname);
+  const site = (x.url || "").replace(/\/chats\/.*$/, "");
+  const pic = x.id === "main" && (faces[dname] || (site && site + "/icon.svg"));
+  const hot = sp && sp.hot && !(x.free || p.fresh) ? `<span class="spf">🔥${pct(sp.win >= 20 ? sp.win : sp.week)}</span>` : "";
+  return `<div class="ring" title="${c ? "context " + tokens(p.context) : ""}" style="${c ? `background:conic-gradient(${RING[level(c)]} ${c}%, var(--track) 0)` : ""}">
+    <div class="av2 ${x.running ? "" : "gone"}" style="${pic ? "" : `background:linear-gradient(${a}, ${b})`}">${pic ? `<img class="pic" src="${esc(pic)}" alt="">` : esc(x.id.toUpperCase().slice(0, 4))}
+    ${m && site ? `<img class="job" src="${esc(site)}/job/${m}.webp?v=3" alt="" onerror="this.remove()">` : ""}</div>${hot}</div>`;
+}
+const strip = t => (t || "").replace(/\*\*|`|^#+ /gm, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ");
+const prMark = w => ({ approved: "👍", changes: "✍️", waiting: "👀" }[w.review] || "") + ({ pass: "✅", fail: "❌", pending: "⏳" }[w.checks] || "");
+function workChips(x, link) {
+  const p = x.page || {}, w = p.work || {}, b = p.background;
+  const one = (t, cls, url) => link && url ? `<a class="chip3 ${cls || ""}" href="${esc(url)}">${t}</a>` : `<span class="chip3 ${cls || ""}">${t}</span>`;
+  return [
+    w.pr ? one(`PR #${esc(w.pr_number)} ${w.pr_state === "merged" ? "✓" : prMark(w)}`, w.pr_state === "merged" ? "ok" : w.checks === "fail" ? "bad" : "", w.pr) : "",
+    w.jira ? one("🎫 " + esc(w.jira), "", w.jira_url) : "",
+    p.queued ? one(`📨 ${p.queued} queued`, "warn") : "",
+    b && (b.shells || b.agents) ? one([b.shells ? "🐚 " + b.shells : "", b.agents ? "🤖 " + b.agents + (b.tokens ? " · " + tokens(b.tokens) : "") : ""].filter(Boolean).join(" · ")) : "",
+    p.tasks ? one(`📋 ${p.tasks} tasks`) : "",
+    ["running", "handoff", "paused"].includes(p.autopilot) ? one("🧭 " + esc(p.autopilot)) : "",
+  ].join("");
+}
 function sessionRow(x, dname) {
-  const [, , word] = state(x);
-  const st = !x.running ? "down" : x.busy ? "busy" : x.free ? "free" : "idle";
-  const who = x.who === "you" ? "you · " : "";
-  const title = x.title || (x.free ? "free, nothing said yet" : x.note || "");
+  const p = x.page || {}, busy = x.busy || p.state === "working", empty = !busy && (x.free || p.fresh), n = waits(x);
+  const name = x.id === "main" ? x.name || "main" : empty ? x.id : x.title || x.note || x.id;
+  const sub = busy ? `<span class="sub live">working${p.step ? " · step " + p.step : ""}<i class="dots"></i>${p.doing ? ` <bdi class="doing">· ${esc(p.doing)}</bdi>` : ""}</span>`
+    : `<span class="sub" dir="auto">${!x.running ? "stopped" : empty ? "🌱 Empty" : esc((x.who === "you" ? "You: " : "") + strip(x.last))}</span>`;
+  const chips = workChips(x);
   return {
-    dname, kind: "session", a: x.id, url: "", sid: x.id, text: [x.id, x.title, x.note, x.last].join(" "),
-    html: `<div class="srow"><span class="sav ${st}" title="${word}">${esc(x.id)}</span><div class="sbody">
-      <div class="r1"><span class="title ${x.title ? "" : "t-faint"}" dir="auto">${esc(title)}</span><span class="when">${st === "busy" ? `<span class="t-orange">working</span>` : ago(x.at)}</span></div>
-      ${x.last ? `<div class="r3"><span class="what" dir="auto"><span class="t-faint">${who}</span>${esc(x.last.replace(/\*\*|`|^#+ /gm, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " "))}</span></div>` : ""}
-    </div></div>`
+    dname, kind: "session", a: x.id, url: x.url || "", sid: x.id, x, text: [x.id, x.title, x.note, x.last, p.summary, (p.work || {}).jira].join(" "),
+    html: `<div class="wrow">${avatar(x, dname)}<div class="mid">
+      <div class="top"><span class="name" dir="auto">${esc(name)}</span><span class="when">${empty ? "" : ago(x.at)}</span></div>
+      ${x.id === "main" && x.title ? `<div class="about" dir="auto">${esc(x.title)}</div>` : ""}
+      <div class="bot">${sub}${n ? `<span class="count">${n}</span>` : ""}</div>
+      ${chips ? `<div class="chips">${chips}</div>` : ""}</div></div>`
   };
+}
+
+// The card the page opens under a resting pointer, always there over the
+// conversation, since nothing here waits for a pointer. v folds it.
+function infoHTML(r) {
+  const x = r.x || {}, p = x.page || {}, sp = x.spend, b = p.background, busy = x.busy || p.state === "working", n = waits(x);
+  const bar = (label, val, w, cls) => `<div class="sm"><div class="smh"><span>${label}</span><bdi>${val}</bdi></div><div class="smb"><i class="${cls}" style="width:${Math.max(1.5, Math.min(100, w))}%"></i></div></div>`;
+  const pill = !x.running ? `<span class="sms bad">stopped</span>` : n || p.state === "waiting" ? `<span class="sms wait">waiting for you</span>`
+    : busy ? `<span class="sms work"><i></i>working${p.since ? " · " + ago(p.since) : ""}${p.step ? " · step " + p.step : ""}</span>` : `<span class="sms">${x.free || p.fresh ? "free" : "idle"}</span>`;
+  const bars = [p.context ? bar("Context", `${tokens(p.context)} <small>/ 1M</small>`, p.context / 1e4, level(p.context / 1e4)) : "",
+    sp ? bar("Of the 5h window", pct(sp.win), sp.win, "acc") + bar("Of the week", pct(sp.week), sp.week, "acc") : ""].join("");
+  const chips = workChips(x, true) + (p.model ? `<span class="chip3">🧠 ${esc(modelName(p.model))}</span>` : "") + (x.at ? `<span class="chip3">💬 ${ago(x.at)} ago</span>` : "")
+    + (p.agent_count ? `<span class="chip3">🤖 ${p.agent_count} agents so far · ${tokens(p.agent_tokens || 0)}</span>` : "");
+  const lines = (p.summary || "").split("\n").filter(Boolean).slice(0, 2).map(l => `<p dir="auto">${esc(l)}</p>`).join("");
+  const tasks = ((b && b.tasks) || []).slice(0, 4).map(t => `<div class="bgt"><span>${t.kind === "agent" ? "🤖" : "🐚"}</span><span class="what" dir="auto">${esc(t.title)}</span>${t.doing ? `<bdi class="what t-faint">${esc(t.doing)}</bdi>` : ""}<span class="t-faint">${ago(t.started)}</span></div>`).join("");
+  const asks = (x.asks || []).map(a => `<div class="ask"><b dir="auto">${esc(a.q)}</b>${a.options.map((o, i) => `<span class="opt" dir="auto">${i + 1}. ${esc(o)}</span>`).join("")}</div>`).join("")
+    + (x.approvals ? `<div class="ask"><b>${x.approvals} approval${x.approvals > 1 ? "s" : ""} waiting: o opens it</b></div>` : "");
+  return `<div class="ihead">${avatar(x, r.dname)}<div class="mid"><div class="iname" dir="auto">${esc(x.id === "main" ? x.name || "main" : x.title || x.id)}</div>
+      <div class="t-faint isub"><b>${esc(x.id)}</b> · ${esc(r.dname)}${x.note ? " · " + esc(x.note) : ""}${busy && p.doing ? ` · <bdi>${esc(p.doing)}</bdi>` : ""}</div></div>${pill}</div>
+    ${store.get("info", true) ? `${lines ? `<div class="isum">${lines}</div>` : ""}${bars ? `<div class="bars">${bars}</div>` : ""}${chips ? `<div class="chips">${chips}</div>` : ""}${tasks}` : ""}${asks}`;
+}
+function drawInfo() {
+  const el = $("#info"), r = rows[sel];
+  if (!el || !r || r.kind !== "session" || hints) return;
+  const h = infoHTML(r);
+  if (el._h === h) return;
+  el._h = h; el.innerHTML = h; fixBlocks(el);
 }
 
 function renderConvo(r, d, keepPlace) {
@@ -459,13 +568,11 @@ function renderConvo(r, d, keepPlace) {
     return `${tools}<div class="msg ${t.who}${long}"><div class="m-body">${t.html}</div><div class="m-at">${t.who === "you" ? "you" : "deputy"} · ${ago(t.at)}</div></div>`;
   }).join("");
   const working = st.value === "working" ? `<div class="msg deputy typing"><span></span><span></span><span></span></div>` : "";
-  box.innerHTML = `<div class="inner chat">
-      <div class="d-key">${esc(r.dname)} · ${esc(d.key)}</div><div class="d-title" dir="auto">${esc(d.title)}</div>
-      <div class="fields">${(d.fields || []).map(f => `<span class="field"><span class="l">${esc(f.label)}</span><span class="${esc(f.tone || "")}">${esc(f.value)}</span></span>`).join("")}</div>
+  box.innerHTML = `<div id="info"></div><div class="inner chat">
       <div class="turns">${turns || `<div class="empty">Nothing said yet.</div>`}${working}</div>
     </div>
     <div class="composer"><div class="files" id="files"></div>
-      <div class="c-row"><textarea id="reply" dir="auto" placeholder="Write to ${esc(d.key)}…   Ctrl+Enter sends · ⌥A attaches (or paste a picture) · Esc leaves"></textarea>
+      <div class="c-row"><textarea id="reply" dir="auto" placeholder="Write to ${esc(d.key)}…   Ctrl+Enter sends · Alt+A attaches · Esc leaves · F1 keys"></textarea>
       <button class="act" id="attach" title="Attach a file (⌥A)">📎</button><button class="act primary" id="reply-send">Send</button></div></div>`;
   $("#reply").value = store.get(dk, "");
   $("#reply").oninput = e => store.set(dk, e.target.value);
@@ -475,6 +582,7 @@ function renderConvo(r, d, keepPlace) {
   comp.ondragover = e => { e.preventDefault(); comp.classList.add("drop"); };
   comp.ondragleave = () => comp.classList.remove("drop");
   comp.ondrop = e => { e.preventDefault(); comp.classList.remove("drop"); [...e.dataTransfer.files].forEach(f => attach(r, f)); };
+  drawInfo();
   drawFiles(r);
   if (hadFocus) { const t = $("#reply"); t.focus(); t.selectionStart = t.selectionEnd = t.value.length; }
   $("#reply-send").onclick = reply;
@@ -564,7 +672,7 @@ async function reply() {
 }
 
 async function loadSessions() {
-  try { sess = await api("/api/sessions"); if (tab === "sessions") draw(true); else counts(); } catch (e) {}
+  try { sess = await api("/api/sessions"); if (tab === "sessions") { draw(true); drawInfo(); } else counts(); } catch (e) {}
 }
 
 // ------------------------------------------------------------- quick
@@ -780,9 +888,9 @@ function counts() {
 // the bottom line: the Deputy, the tab, and the keys that work here
 function drawBar() {
   const k = (key, what) => `<span><kbd>${key}</kbd> ${what}</span>`;
-  const here = { sessions: [k("i", "write"), k("x", "unfold"), k("f", "links")], quick: [k("i", "write"), k("⌥1-8", "do"), k("⌥C", "copy"), k("n", "new")] }[tab]
+  const here = { sessions: [k("Enter", "write"), k("v", "details"), k("x", "unfold"), k("f", "links"), k("o", "web")], quick: [k("i", "write"), k("⌥1-8", "do"), k("⌥C", "copy"), k("n", "new")] }[tab]
     || [k("o", "open"), k("s", "to a session"), k("f", "links")];
-  $("#bar").innerHTML = `<span><b style="color:${depColor(curDep())}">● ${esc(curDep() || "—")}</b> · ${esc(tab)}</span>${k("j/k", "move")}${k("1-6", "tabs")}${k("d", "deputy")}${here.join("")}<span class="sp"></span>${k("?", "all keys")}`;
+  $("#bar").innerHTML = `<span><b style="color:${depColor(curDep())}">● ${esc(curDep() || "—")}</b> · ${esc(tab)}</span>${k("j/k", "move")}${k("1-6", "tabs")}${k("d", "Deputy / ISC")}${here.join("")}<span class="sp"></span>${k("F1", "all keys")}`;
 }
 function draw(keep) {
   const was = rows[sel] && (rows[sel].url || rows[sel].dname + "/" + rows[sel].sid);
@@ -791,7 +899,8 @@ function draw(keep) {
   document.body.classList.toggle("quick-on", tab === "quick");
   if (keep && was) { const i = rows.findIndex(r => (r.url || r.dname + "/" + r.sid) === was); sel = i >= 0 ? i : Math.min(sel, rows.length - 1); }
   setTimeout(() => fixBlocks($("#list")));
-  $("#list").innerHTML = rows.length ? rows.map((r, i) => `${r.head ? `<div class="grp">${esc(r.head)}</div>` : ""}<div class="row ${i === sel ? "on" : ""} ${r.unread === false ? "read" : ""}" data-i="${i}">${r.html}</div>`).join("") : `<div class="empty">Nothing here.</div>`;
+  const html = rows.length ? rows.map((r, i) => `${r.head ? `<div class="grp">${esc(r.head)}</div>` : ""}<div class="row ${i === sel ? "on" : ""} ${r.unread === false ? "read" : ""}" data-i="${i}">${r.html}</div>`).join("") : `<div class="empty">Nothing here.</div>`;
+  if ($("#list")._h !== html) { $("#list")._h = html; $("#list").innerHTML = html; }
 }
 
 function select(i, now) {
@@ -851,6 +960,8 @@ function renderDetail(r) {
 
 async function act(name) {
   const r = rows[sel];
+  if (r && r.kind === "session" && name !== "open") { const t = $("#reply"); if (t) t.focus(); return; }
+  if (r && r.kind === "session" && r.url) return openURL(r.url, false);
   if (!r || !det) return;
   if (name === "open") return openURL(det.url || r.url, r.kind === "mail");
   const s = name === "own" ? { label: "Something else", text: `${det.key ? det.key + " " : ""}${det.title}\n${det.url || r.url}\n\n` } : det.suggest[+name.slice(1)];
@@ -908,27 +1019,40 @@ $("#detail").addEventListener("click", e => {
   const a = e.target.closest("a[href]"); if (a) { e.preventDefault(); openURL(a.href, false); }
 });
 $("#c-sessions").addEventListener("click", e => { const b = e.target.closest(".sess"); if (!b) return; pick.sid = b.dataset.sid; document.querySelectorAll(".sess").forEach(x => x.classList.toggle("on", x === b)); $("#c-text").focus(); });
-$("#keys").onclick = () => $("#help").classList.add("on");
+$("#keys").onclick = () => help(true);
 $("#c-send").onclick = sendIt; $("#c-cancel").onclick = closeComposer;
 $("#filter").addEventListener("input", () => { sel = 0; draw(); select(0); });
 $("#refresh").onclick = async () => { $("#fresh").textContent = "asking…"; try { feed = await api("/api/refresh", {}); draw(true); } catch (e) { toast(e.message, true); } };
 
 // ------------------------------------------------------------- keyboard
-// Everything is a key; the mouse is never the only way. "?" lists them.
+// Everything is a key; the mouse is never the only way. F1 (anywhere, even in
+// the middle of writing) or ? lists them.
 const KEYS = [
-  ["Deputies", [["d / D", "next / previous Deputy"]]],
-  ["Move", [["j / k  ↓ ↑", "next / previous row"], ["g / G", "first / last row"], ["PgDn / PgUp", "eight rows"],
-            ["1 … 6", "Sessions, Quick, Jira, Activity, GitHub, Mail"], ["Tab / ← →", "next / previous tab"], ["/", "filter (Enter keeps it, Esc clears)"]]],
-  ["Read", [["Space / ⇧Space", "scroll the right side a page"], ["J / K", "scroll it a little"], ["x", "unfold folded messages"],
-            ["f", "number the links on the right, then its letter opens one"]]],
-  ["Act", [["Enter", "a session: write to it; else open in the browser"], ["i", "write to the session"], ["o", "open in the browser"],
-           ["s  or  ⌥1 … ⌥9", "a suggestion → a session"], ["e", "something else → a session"], ["r", "ask every Deputy again"]]],
-  ["Quick", [["⌥1 … ⌥8", "summarise, fix, better, shorter, English, فارسی, reply, explain"], ["Enter (in the instruction)", "do what it says"],
-             ["Ctrl+Enter", "the instruction, or make it better"], ["j / k, n", "earlier ones / a new one"], ["Tab", "text ⇄ instruction"], ["⌥C / ⌥U", "copy the answer / work on it again"]]],
-  ["Writing", [["Ctrl+Enter", "send"], ["⌥A  or  paste", "attach a file or picture"], ["⌥⌫", "drop the last file"], ["⌥← ⌥→  or  ⌥1 … ⌥9", "pick the session (in the send sheet)"], ["Esc", "stop writing / cancel"]]],
-  ["Window", [["?", "this list"], ["Esc  or  q", "close glance"]]],
+  ["جابه‌جایی", [["j  k  ↓  ↑", "ردیف بعدی / قبلی"], ["g  G", "اولین / آخرین ردیف"], ["PgDn  PgUp", "هشت ردیف پایین / بالا"],
+    ["1  …  6", "سشن‌ها، Quick، Jira، Activity، GitHub، Mail"], ["Tab  ←  →", "تب بعدی / قبلی"], ["d  D", "Deputy بعدی / قبلی (Deputy، ISC)"], ["/", "جست‌وجو؛ Enter نگه می‌دارد، Esc پاک می‌کند"]]],
+  ["سشن", [["Enter  i", "نوشتن به همین سشن"], ["Ctrl+Enter", "فرستادن"], ["Alt+A  Ctrl+V", "پیوست فایل یا عکس"], ["Alt+Backspace", "برداشتن آخرین پیوست"],
+    ["Esc", "بیرون آمدن از نوشتن (متن می‌ماند)"], ["v", "باز و بسته کردن جزئیات بالای گفتگو"], ["x", "باز کردن پیام‌های تاشده"], ["o", "باز کردن سشن در وب"]]],
+  ["خواندن", [["Space  Shift+Space", "یک صفحه پایین / بالا"], ["J  K", "کمی پایین / بالا"], ["Ctrl+D  Ctrl+U", "نیم صفحه پایین / بالا"], ["f", "روی هر لینک یک حرف می‌گذارد؛ همان حرف بازش می‌کند"]]],
+  ["تیکت، PR و ایمیل", [["Enter  o", "باز کردن در مرورگر"], ["s", "سپردن پیشنهاد اول به یک سشن"], ["Alt+1  …  9", "سپردن پیشنهاد چندم"], ["e", "کار دلخواه برای یک سشن"], ["Alt+←  Alt+→  Alt+1…9", "انتخاب سشن در پنجره‌ی فرستادن"]]],
+  ["Quick", [["Alt+1  …  8", "خلاصه، گرامر، بهتر، کوتاه‌تر، انگلیسی، فارسی، جواب، توضیح"], ["Tab", "رفت‌وآمد بین متن و دستور"], ["Enter", "اجرای دستور نوشته‌شده"], ["Ctrl+Enter", "اجرای دستور، یا بهتر کردن متن"], ["n", "متن تازه"], ["Alt+C  Alt+U", "کپی جواب / ادامه روی جواب"]]],
+  ["پنجره", [["F1  ?", "همین راهنما"], ["r", "تازه کردن همه"], ["Esc  q", "بستن glance"], ["Super+Ctrl+i", "باز و بسته کردن glance از هر جا"]]],
 ];
-$("#help").innerHTML = `<div class="sheet"><h2>Keys</h2><div class="keys">${KEYS.map(([h, ks]) => `<div><h3>${h}</h3>${ks.map(([k, w]) => `<div class="k"><kbd>${esc(k)}</kbd><span>${esc(w)}</span></div>`).join("")}</div>`).join("")}</div><div class="row-end"><span class="hint">any key closes this</span></div></div>`;
+$("#help").innerHTML = `<div class="sheet" dir="rtl"><h2>کلیدهای glance</h2><div class="keys">${KEYS.map(([h, ks]) => `<div><h3>${h}</h3>${ks.map(([k, w]) => `<div class="k"><span class="ks" dir="ltr">${k.split(/ {2,}/).map(x => x === "…" || x === "یا" ? x : `<kbd>${esc(x)}</kbd>`).join(" ")}</span><span>${esc(w)}</span></div>`).join("")}</div>`).join("")}</div><div class="row-end"><span class="hint">با کیبورد فارسی هم همین‌هاست. هر کلیدی این را می‌بندد.</span></div></div>`;
+const help = on => $("#help").classList.toggle("on", on);
+
+// The keys are places on the keyboard, not letters: with the Persian layout
+// on, j arrives as ت and none of them worked. A letter that is not Latin is
+// read by the key it sits on instead.
+function latin(e) {
+  let key = e.key;
+  if (key.length === 1 && key.charCodeAt(0) > 126) {
+    const m = /^(?:Key|Digit|Numpad)([A-Z0-9])$/.exec(e.code || "");
+    if (m) key = e.shiftKey ? m[1] : m[1].toLowerCase();
+    else if (e.code === "Slash") key = e.shiftKey ? "?" : "/";
+    else if (e.code === "Space") key = " ";
+  }
+  return { key, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, preventDefault: () => e.preventDefault() };
+}
 
 let hints = null; // letter → link, while "f" is on
 function showHints() {
@@ -953,8 +1077,11 @@ function pickSession(to) {
   all[i].scrollIntoView({ block: "nearest" });
 }
 
-document.addEventListener("keydown", e => {
-  if ($("#help").classList.contains("on")) { e.preventDefault(); $("#help").classList.remove("on"); return; }
+document.addEventListener("keydown", ev => {
+  if (["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "ISO_Next_Group"].includes(ev.key)) return;
+  const e = latin(ev);
+  if ($("#help").classList.contains("on")) { e.preventDefault(); help(false); return; }
+  if (e.key === "F1") { e.preventDefault(); clearHints(); help(true); return; }
   if (hints) {
     e.preventDefault();
     const a = hints[e.key.toLowerCase()];
@@ -1031,7 +1158,8 @@ document.addEventListener("keydown", e => {
     case "r": done(); return $("#refresh").click();
     case "d": done(); return stepDep(1);
     case "D": done(); return stepDep(-1);
-    case "?": done(); return $("#help").classList.add("on");
+    case "?": done(); return help(true);
+    case "v": if (tab === "sessions") { done(); store.set("info", !store.get("info", true)); drawInfo(); } return;
     case "q": case "Escape": done(); return api("/api/close", {});
   }
   if (/^[1-6]$/.test(k)) { done(); goTab(TABS[+k - 1]); }

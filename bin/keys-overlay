@@ -79,6 +79,7 @@ SECTIONS = [
         ("~rofi -show drun", "Apps"),
         ("~rofi/handy", "handy", "actions, every i3 key, sites, ssh; Tab for the next tab"),
         ("~rofi -show window", "Windows"),
+        ("~bin/glance$", "glance", "sessions, Jira, GitHub, mail; F1 in it lists its keys"),
         ("~greenclip", "Clipboard history", "pick one to copy it again"),
         ("~flameshot", "Screenshot area"),
         ("~bin/app firefox ", "Firefox", "", "firefox_firefox.desktop"),
