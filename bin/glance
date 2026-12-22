@@ -22,11 +22,20 @@ set -u
 # covers the bar, so the size is read off i3 each time the window is shown;
 # it follows whichever monitor the workspace is on.
 fill() {
-  i3-msg -t get_workspaces | python3 -c '
-import json, subprocess, sys
-r = next(w["rect"] for w in json.load(sys.stdin) if w["focused"])
+  # The rect is cut to its monitor: with arch's gaps it starts at x -5 (sent
+  # as 4294967291) and is 10 px wider than the screen.
+  python3 -c '
+import json, subprocess
+q = lambda t: json.loads(subprocess.run(["i3-msg", "-t", t], capture_output=True, text=True).stdout)
+s32 = lambda v: v - (1 << 32) if v >= 1 << 31 else v
+w = next(w for w in q("get_workspaces") if w["focused"])
+o = next(o["rect"] for o in q("get_outputs") if o["name"] == w["output"])
+r = {k: s32(v) for k, v in w["rect"].items()}
+x0, y0 = max(r["x"], o["x"]), max(r["y"], o["y"])
+x1 = min(r["x"] + r["width"], o["x"] + o["width"])
+y1 = min(r["y"] + r["height"], o["y"] + o["height"])
 subprocess.run(["i3-msg", "-q", "[class=\"^glance-\" workspace=__focused__] resize set %d px %d px, move position %d px %d px"
-                % (r["width"], r["height"], r["x"], r["y"])])'
+                % (x1 - x0, y1 - y0, x0, y0)])'
 }
 if [ "${1:-}" = fill ]; then fill; exit; fi
 DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
