@@ -15,6 +15,20 @@
 # like everything else glance asks it. The page trades it for its cookie and
 # takes it out of the address at once.
 set -u
+# glance fill: every glance window shown on this workspace takes the whole of
+# it, which is the screen less the i3 bar (the workspace's rect leaves the bar
+# out). His ask, 22 Dec 2026: full size, the bar still in sight. A fixed size
+# in the i3 config cannot say "the screen less the bar", and i3's fullscreen
+# covers the bar, so the size is read off i3 each time the window is shown;
+# it follows whichever monitor the workspace is on.
+fill() {
+  i3-msg -t get_workspaces | python3 -c '
+import json, subprocess, sys
+r = next(w["rect"] for w in json.load(sys.stdin) if w["focused"])
+subprocess.run(["i3-msg", "-q", "[class=\"^glance-\" workspace=__focused__] resize set %d px %d px, move position %d px %d px"
+                % (r["width"], r["height"], r["x"], r["y"])])'
+}
+if [ "${1:-}" = fill ]; then fill; exit; fi
 DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 list=$HOME/.config/glance/deputies; [ -f "$list" ] || list=$DOTS/glance/deputies
 n=${1:-1}
@@ -49,7 +63,8 @@ for c in $(awk '$2 == "shown" {print $1}' <<<"$state"); do
 done
 # hidden: bring it back as it was
 if grep -qx "$class hidden" <<<"$state"; then
-  exec i3-msg -q "[class=\"^$class\$\"] move scratchpad, scratchpad show, resize set 1500 920, move position center"
+  i3-msg -q "[class=\"^$class\$\"] move scratchpad, scratchpad show"
+  fill; exit
 fi
 
 profile=$HOME/snap/chromium/common/glance-$name
