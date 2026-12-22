@@ -20,7 +20,14 @@ if [ -d "$PRIV/.git" ]; then
   if [ -n "$(git status --porcelain)" ]; then
     git add -A && git commit -q -m "from $host"
   fi
-  if ! git pull -q --rebase 2>/dev/null; then
+  # Fetch apart from rebase: a fetch that fails (wrong key, offline) used to
+  # be reported as "pull conflicts". On arch, under systemd, the gcr agent
+  # offered a deploy key first and GitHub answered "Repository not found"
+  # every 15 minutes, all of it read as a conflict. Such a machine pins its
+  # key: git -C dots-private config core.sshCommand "ssh -o IdentitiesOnly=yes -i ~/.ssh/<key>".
+  if ! err=$(git fetch -q 2>&1); then
+    problems+=("dots-private: fetch failed: $(printf '%s' "$err" | grep -m1 -E 'ERROR|fatal' || printf '%s' "$err" | head -1)")
+  elif ! git rebase -q @{u} >/dev/null 2>&1; then
     git rebase --abort 2>/dev/null
     problems+=("dots-private: pull conflicts, resolve in $PRIV")
   elif [ -n "$(git log @{u}.. --oneline 2>/dev/null)" ]; then

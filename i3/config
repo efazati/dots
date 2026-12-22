@@ -146,9 +146,6 @@ exec --no-startup-id ~/.local/bin/greenclip daemon
 # on one machine and ~/project/dots on another.
 exec --no-startup-id sh -c '"$(readlink -f ~/.config/i3)/../bin/dots-doctor"'
 exec --no-startup-id "flameshot &"
-# Synergy 3 service is WantedBy=graphical-session.target, which bare i3 never
-# activates — start it explicitly so the KVM comes up at login.
-exec --no-startup-id "systemctl --user start synergy.service"
 # polybar/launch.sh marks a primary output (i3/set-primary.sh) for the tray.
 # start a terminal
 bindsym $mod+Return exec --no-startup-id ~/bin/term
@@ -436,9 +433,8 @@ exec --no-startup-id "spotify"
 # VS Code no longer opens at login (his ask, 15 Dec): $mod+Shift+F3
 # exec --no-startup-id "code"
 exec --no-startup-id "chromium"
-# Synergy 3 (Electron app at /opt/Synergy/synergy; the old `synergy --minimized`
-# was a Synergy-1 flag that v3 ignores). Launches the GUI/tray on login.
-exec --no-startup-id ~/bin/synergy-start.sh
+# Synergy no longer starts at login (his ask, 22 Dec 2026): $mod+F3 starts
+# the service and its window when it is wanted.
 # exec --no-startup-id "gromit-mpx"
 #exec --no-startup-id "google-chrome"
 # No lock on idle (his ask, 21 Dec): X's screensaver timer is off, so xss-lock

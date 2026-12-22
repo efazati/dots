@@ -67,9 +67,12 @@
     always_run_script = true
     title = Dunst
     class = Dunst
-    mouse_left_click = do_action, close_current
+    # Left click only dismisses; right click opens what the notice is about
+    # (its default action: the chat, the mail, the page) and closes it. The
+    # other way round, a click meant to clear a notice took him somewhere.
+    mouse_left_click = close_current
     mouse_middle_click = close_all
-    mouse_right_click = close_current
+    mouse_right_click = do_action, close_current
 
 # dunst 1.5 only: 1.7+ dropped keyboard shortcuts and ignores this section
 # (closing there is by click; $mod+grave in i3 brings the last one back)
