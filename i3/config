@@ -169,7 +169,8 @@ bindsym $mod+F2 exec --no-startup-id ~/bin/app code code
 bindsym $mod+F3 exec --no-startup-id ~/bin/app synergy ~/bin/synergy-start.sh
 bindsym $mod+F4 exec --no-startup-id ~/bin/app zoom zoom-client
 bindsym $mod+F5 exec --no-startup-id ~/bin/app telegramdesktop telegram-desktop
-bindsym $mod+s exec --no-startup-id ~/bin/app slack slack
+# Super+s is Deputy's sessions since 23 Dec 2026 (his ask); Slack has no key now
+# bindsym $mod+s exec --no-startup-id ~/bin/app slack slack
 # bindsym $mod+F3 [class="code-oss"] focus
 # bindsym $mod+b exec --no-startup-id  xfce4-screenshooter -c -r
 bindsym $mod+b exec --no-startup-id  flameshot gui
@@ -205,6 +206,8 @@ bindsym $mod+d exec --no-startup-id ~/bin/glance 1
 bindsym $mod+Shift+d exec --no-startup-id ~/bin/glance 2
 # Super+Alt+s: Deputy on its Quick tab, the clipboard in the box (23 Dec 2026)
 bindsym $mod+$alt+s exec --no-startup-id ~/bin/glance quick
+# Super+s: Deputy on the sessions, the box ready (23 Dec 2026)
+bindsym $mod+s exec --no-startup-id ~/bin/glance sessions
 # a new glance window fills the workspace, the bar left in sight (bin/glance fill)
 for_window [class="^glance-"] floating enable, exec --no-startup-id ~/bin/glance fill
 

@@ -81,6 +81,7 @@ SECTIONS = [
         ("~rofi -show window", "Windows"),
         ("~bin/glance 1$", "Deputy", "its web page as an app; the same key hides it"),
         ("~bin/glance 2$", "ISC Deputy"),
+        ("~bin/glance sessions$", "Deputy sessions", "shown and on the sessions, the box ready"),
         ("~bin/glance quick$", "Deputy Quick", "the clipboard in its box; Ctrl+C copies the answer"),
         ("~greenclip", "Clipboard history", "pick one to copy it again"),
         ("~flameshot", "Screenshot area"),

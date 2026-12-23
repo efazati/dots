@@ -17,6 +17,7 @@
 #
 # glance quick (Super+Alt+s, 23 Dec 2026): the first Deputy, shown and never
 # hidden by the key, on its Quick tab with what is on the clipboard in the box.
+# glance sessions (Super+s, the same day): the same, on the sessions.
 set -u
 # glance fill: every glance window shown on this workspace takes the whole of
 # it, which is the screen less the i3 bar (the workspace's rect leaves the bar
@@ -51,8 +52,13 @@ if [ "${1:-}" = fill ]; then fill; exit; fi
 DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 list=$HOME/.config/glance/deputies; [ -f "$list" ] || list=$DOTS/glance/deputies
 n=${1:-1}
-quick=
-if [ "$n" = quick ]; then n=1; quick=1; fi
+key=
+# the key Deputy's page takes for each (its core.js): F20 Quick with the
+# clipboard, F19 the sessions
+case $n in
+  quick) n=1; key=F20 ;;
+  sessions) n=1; key=F19 ;;
+esac
 line=$(grep -v '^\s*#' "$list" | awk 'NF >= 4' | sed -n "${n}p")
 [ -n "$line" ] || { notify-send glance "No Deputy number $n in $list"; exit 1; }
 read -r name ssh user web <<<"$line"
@@ -74,18 +80,17 @@ def walk(n, ws=""):
 walk(json.load(sys.stdin))'
 }
 state=$(where)
-# Quick in a window that is up: Deputy's page takes F20 as "Quick, with the
-# clipboard" (its core.js). xdotool, not a new address: the window keeps what
-# it had loaded, and the key goes to the focused window, which i3 has just
+# Quick or the sessions in a window that is up: the page's key for it. xdotool,
+# not a new address: the window keeps what it had loaded, and the key goes to the focused window, which i3 has just
 # made this one. --clearmodifiers: Super and Alt are still held.
-to_quick() {
+to_key() {
   i3-msg -q "[class=\"^$class\$\"] focus"
   sleep 0.15
-  xdotool key --clearmodifiers F20
+  xdotool key --clearmodifiers "$key"
 }
-# shown: hide it (the same key closes it); for quick, keep it and go there
+# shown: hide it (the same key closes it); for quick or sessions, keep it and go there
 if grep -qx "$class shown" <<<"$state"; then
-  [ -n "$quick" ] && { to_quick; exit; }
+  [ -n "$key" ] && { to_key; exit; }
   exec i3-msg -q "[class=\"^$class\$\"] move scratchpad"
 fi
 # the other glance, if it is up, steps aside
@@ -96,7 +101,7 @@ done
 if grep -qx "$class hidden" <<<"$state"; then
   i3-msg -q "[class=\"^$class\$\"] move scratchpad, scratchpad show"
   fill
-  [ -n "$quick" ] && to_quick
+  [ -n "$key" ] && to_key
   exit
 fi
 
@@ -129,7 +134,7 @@ systemctl --user is-active -q glance-open.service || systemctl --user start glan
 # ?glance: the page puts the line of keys along the foot of this window, and
 # remembers it (the profile is this window's alone).
 url=$web/?glance
-[ -n "$quick" ] && url="$web/quick?glance&clip"
+[ "$key" = F20 ] && url="$web/quick?glance&clip"
 if [ -z "$(find "$profile/.logged-in" -mtime -25 2>/dev/null)" ]; then
   token=$(ssh -o BatchMode=yes -o ConnectTimeout=6 "$ssh" "cat ~/.local/share/deputy/users/$user/state/web.token" 2>/dev/null)
   if [ -n "$token" ]; then url="$web/login?t=$token"; touch "$profile/.logged-in"; fi
