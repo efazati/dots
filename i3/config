@@ -389,7 +389,8 @@ bindsym $mod+$mark+p exec --no-startup-id pavucontrol
 # bindsym $mod+c [con_mark="Samwise"] scratchpad show fullscreen enable
 # for_window [class="Samwise"] mark "Samwise", move scratchpad
 for_window [class="Samwise"] floating enable, resize set 900px 610px
-exec --no-startup-id "samwise"
+# not started at login since 23 Dec 2026 (his ask); open it by hand when wanted
+# exec --no-startup-id "samwise"
 
 ## Move anything to scratchpad
 #bindsym $mod+$mark+o mark "alpha", move scratchpad
