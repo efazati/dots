@@ -203,6 +203,8 @@ bindsym $mod+Shift+Escape exec --no-startup-id ~/.config/rofi/power
 # Super+d since 21 Dec 2026 (was Super+Ctrl+i): one key, used all day
 bindsym $mod+d exec --no-startup-id ~/bin/glance 1
 bindsym $mod+Shift+d exec --no-startup-id ~/bin/glance 2
+# Super+Alt+s: Deputy on its Quick tab, the clipboard in the box (23 Dec 2026)
+bindsym $mod+$alt+s exec --no-startup-id ~/bin/glance quick
 # a new glance window fills the workspace, the bar left in sight (bin/glance fill)
 for_window [class="^glance-"] floating enable, exec --no-startup-id ~/bin/glance fill
 

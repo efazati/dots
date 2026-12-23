@@ -14,6 +14,9 @@
 # window opens on /login?t=<the page's token>, read over ssh from that Deputy
 # like everything else glance asks it. The page trades it for its cookie and
 # takes it out of the address at once.
+#
+# glance quick (Super+Alt+s, 23 Dec 2026): the first Deputy, shown and never
+# hidden by the key, on its Quick tab with what is on the clipboard in the box.
 set -u
 # glance fill: every glance window shown on this workspace takes the whole of
 # it, which is the screen less the i3 bar (the workspace's rect leaves the bar
@@ -21,6 +24,11 @@ set -u
 # in the i3 config cannot say "the screen less the bar", and i3's fullscreen
 # covers the bar, so the size is read off i3 each time the window is shown;
 # it follows whichever monitor the workspace is on.
+#
+# Less a margin of 4% all round (his ask, 23 Dec 2026): filled edge to edge it
+# looked like one more window of the workspace, and nothing said it was over
+# the others. With the margin the windows under it show round its edge, and
+# picom's focus glow, which went off the screen, is drawn round it.
 fill() {
   # The rect is cut to its monitor: with arch's gaps it starts at x -5 (sent
   # as 4294967291) and is 10 px wider than the screen.
@@ -34,6 +42,8 @@ r = {k: s32(v) for k, v in w["rect"].items()}
 x0, y0 = max(r["x"], o["x"]), max(r["y"], o["y"])
 x1 = min(r["x"] + r["width"], o["x"] + o["width"])
 y1 = min(r["y"] + r["height"], o["y"] + o["height"])
+mx, my = round((x1 - x0) * 0.04), round((y1 - y0) * 0.04)
+x0, y0, x1, y1 = x0 + mx, y0 + my, x1 - mx, y1 - my
 subprocess.run(["i3-msg", "-q", "[class=\"^glance-\" workspace=__focused__] resize set %d px %d px, move position %d px %d px"
                 % (x1 - x0, y1 - y0, x0, y0)])'
 }
@@ -41,6 +51,8 @@ if [ "${1:-}" = fill ]; then fill; exit; fi
 DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 list=$HOME/.config/glance/deputies; [ -f "$list" ] || list=$DOTS/glance/deputies
 n=${1:-1}
+quick=
+if [ "$n" = quick ]; then n=1; quick=1; fi
 line=$(grep -v '^\s*#' "$list" | awk 'NF >= 4' | sed -n "${n}p")
 [ -n "$line" ] || { notify-send glance "No Deputy number $n in $list"; exit 1; }
 read -r name ssh user web <<<"$line"
@@ -62,8 +74,18 @@ def walk(n, ws=""):
 walk(json.load(sys.stdin))'
 }
 state=$(where)
-# shown: hide it (the same key closes it)
+# Quick in a window that is up: Deputy's page takes F20 as "Quick, with the
+# clipboard" (its core.js). xdotool, not a new address: the window keeps what
+# it had loaded, and the key goes to the focused window, which i3 has just
+# made this one. --clearmodifiers: Super and Alt are still held.
+to_quick() {
+  i3-msg -q "[class=\"^$class\$\"] focus"
+  sleep 0.15
+  xdotool key --clearmodifiers F20
+}
+# shown: hide it (the same key closes it); for quick, keep it and go there
 if grep -qx "$class shown" <<<"$state"; then
+  [ -n "$quick" ] && { to_quick; exit; }
   exec i3-msg -q "[class=\"^$class\$\"] move scratchpad"
 fi
 # the other glance, if it is up, steps aside
@@ -73,7 +95,9 @@ done
 # hidden: bring it back as it was
 if grep -qx "$class hidden" <<<"$state"; then
   i3-msg -q "[class=\"^$class\$\"] move scratchpad, scratchpad show"
-  fill; exit
+  fill
+  [ -n "$quick" ] && to_quick
+  exit
 fi
 
 profile=$HOME/snap/chromium/common/glance-$name
@@ -81,14 +105,22 @@ mkdir -p "$profile/Default"
 # Translate off where Chromium keeps it, in the profile: the flag for it did
 # nothing in Chromium 150, and the bar asked on every page. Written only here,
 # where no window of this profile runs, since Chromium rewrites the file.
-python3 - "$profile/Default/Preferences" <<'PY'
-import json, sys
-p = sys.argv[1]
+# The page may read the clipboard, for Super+Alt+s, granted here so it does
+# not ask: the same place Chromium keeps the "Allow" pressed on its question.
+python3 - "$profile/Default/Preferences" "$web" <<'PY'
+import json, sys, time
+p, web = sys.argv[1], sys.argv[2]
 try: d = json.load(open(p))
 except Exception: d = {}
+ch = False
 if (d.get("translate") or {}).get("enabled") is not False:
-    d.setdefault("translate", {})["enabled"] = False
-    json.dump(d, open(p, "w"))
+    d.setdefault("translate", {})["enabled"] = False; ch = True
+ex = d.setdefault("profile", {}).setdefault("content_settings", {}).setdefault("exceptions", {}).setdefault("clipboard", {})
+key = web.rstrip("/") + ",*"
+if (ex.get(key) or {}).get("setting") != 1:
+    # Chromium's clock: microseconds since 1601
+    ex[key] = {"last_modified": str(int((time.time() + 11644473600) * 1e6)), "setting": 1}; ch = True
+if ch: json.dump(d, open(p, "w"))
 PY
 # Links the page opens in a new tab go to the browser in use (glance/ext,
 # glance/opener.py), not to a tab of this window. The opener is started here
@@ -97,6 +129,7 @@ systemctl --user is-active -q glance-open.service || systemctl --user start glan
 # ?glance: the page puts the line of keys along the foot of this window, and
 # remembers it (the profile is this window's alone).
 url=$web/?glance
+[ -n "$quick" ] && url="$web/quick?glance&clip"
 if [ -z "$(find "$profile/.logged-in" -mtime -25 2>/dev/null)" ]; then
   token=$(ssh -o BatchMode=yes -o ConnectTimeout=6 "$ssh" "cat ~/.local/share/deputy/users/$user/state/web.token" 2>/dev/null)
   if [ -n "$token" ]; then url="$web/login?t=$token"; touch "$profile/.logged-in"; fi
