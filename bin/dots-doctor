@@ -179,6 +179,12 @@ for d in "${deps[@]}"; do
   have "$cmd" && continue
   case $pm in pacman) packages+=("$p_pac") ;; apt) packages+=("$p_apt") ;; *) packages+=("$cmd") ;; esac
 done
+# the notifications sidebar (dunst/notify-panel.py, notify-log.py): GTK 3
+# and dbus-python, from the system, since pip cannot build either
+if ! python3 -c 'import dbus, gi; gi.require_version("Gtk", "3.0")' 2>/dev/null; then
+  case $pm in pacman) packages+=("python-dbus python-gobject gtk3") ;;
+              apt) packages+=("python3-dbus python3-gi gir1.2-gtk-3.0") ;; esac
+fi
 if command -v fc-list >/dev/null; then
   for f in "${fonts[@]}"; do
     IFS='|' read -r fam p_pac p_apt <<<"$f"

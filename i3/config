@@ -135,6 +135,8 @@ floating_modifier $mod
 
 #exec --no-startup-id "setxkbmap -layout us"
 exec --no-startup-id "dunst"
+# keeps every notification, muted ones too, for the sidebar behind the bell
+exec --no-startup-id ~/.config/dunst/notify-log.py
 # Applets
 exec --no-startup-id "nm-applet &"
 exec --no-startup-id "blueman-applet &"
