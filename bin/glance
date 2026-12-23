@@ -83,7 +83,23 @@ state=$(where)
 # Quick or the sessions in a window that is up: the page's key for it. xdotool,
 # not a new address: the window keeps what it had loaded, and the key goes to the focused window, which i3 has just
 # made this one. --clearmodifiers: Super and Alt are still held.
+#
+# The key gets a keycode of its own first, kept. system76 has none for F19 or
+# F20 (23 Dec 2026), and xdotool then lends one for the press and takes it back
+# at once: Chromium reads the keymap after the event, finds the keycode empty
+# again, and the page never sees F20, so Super+Alt+s showed the window and
+# stayed on the chat. A free keycode is one xmodmap lists with nothing on it.
+# The mapping is gone after setxkbmap or a new login, so it is checked every time.
+bind_key() {
+  xmodmap -pke | grep -qw "$key" && return
+  local kc
+  kc=$(xmodmap -pke | awk 'NF == 3 && $2 > 200 {print $2}' | tail -1)
+  [ -n "$kc" ] || return
+  xmodmap -e "keycode $kc = $key"
+  sleep 0.2
+}
 to_key() {
+  bind_key
   i3-msg -q "[class=\"^$class\$\"] focus"
   sleep 0.15
   xdotool key --clearmodifiers "$key"
