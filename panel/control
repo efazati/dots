@@ -6,4 +6,4 @@ pid=$(cat "$HOME/.cache/control-panel.pid" 2>/dev/null)
 if [ -n "$pid" ] && grep -q "panel/control.py" "/proc/$pid/cmdline" 2>/dev/null; then
   exec kill -USR1 "$pid"
 fi
-exec setsid "$(dirname "$(readlink -f "$0")")/control.py" --show >/dev/null 2>&1 </dev/null
+setsid "$(dirname "$(readlink -f "$0")")/control.py" --show >/dev/null 2>&1 </dev/null &

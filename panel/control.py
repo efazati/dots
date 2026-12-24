@@ -25,6 +25,12 @@ from side import Gdk, GLib, Gtk, Pango, label
 DOTS = side.DOTS
 WIDTH = 400
 PID = os.path.expanduser("~/.cache/control-panel.pid")
+# A click during the second it takes to start would otherwise end it: USR1's
+# default is to terminate, and the bar's script signals whatever pid the
+# file names. So the signal is caught from the first line, kept, and acted
+# on once the panel is built; the pid file is written only then.
+EARLY = []
+signal.signal(signal.SIGUSR1, lambda *_: EARLY.append(1))
 
 CSS = b"""
 .cc { padding: 14px 14px 12px 14px; }
@@ -795,8 +801,6 @@ def refresh(panel):
 
 # One resident panel per user: panel/control (the bar's click) signals it
 # with USR1 to show or hide, and starts it with --show when it is not up.
-with open(PID, "w") as f:
-    f.write(str(os.getpid()))
 provider = Gtk.CssProvider()
 provider.load_from_data(side.BASE_CSS + CSS)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -804,7 +808,9 @@ prefetch()
 panel = Control()
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, panel.toggle)
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda *_: (Gtk.main_quit(), False)[1])
-if "--show" in sys.argv:
+with open(PID, "w") as f:
+    f.write(str(os.getpid()))
+if ("--show" in sys.argv) != (len(EARLY) % 2 == 1):
     panel.toggle()
 Gtk.main()
 POOL.shutdown(wait=False)
