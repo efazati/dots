@@ -12,7 +12,7 @@ It also closes on Escape and when the pointer goes more than AWAY px from
 it (his ask, 24 Dec 2026: one way out, and the corner brings it back).
 Running the same panel again while it is open closes it, for a key.
 """
-import os, signal, sys
+import os, signal, subprocess, sys
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -21,6 +21,16 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 TOP = 44     # under the top bar (24pt + its 4pt border)
 BOTTOM = 44  # above the bottom bar
 AWAY = 120
+DOTS = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+# bin/hot-corner's corners. While a panel is open its grab keeps the pointer
+# from the corner windows, so a push into another corner went nowhere (his
+# report, 24 Dec 2026): the panel watches the corners itself and hands over.
+CORNERS = {
+    "bl": [os.path.join(DOTS, "bin/glance"), "1"],
+    "tl": [os.path.join(DOTS, "panel/windows.py")],
+    "br": [os.path.join(DOTS, "dunst/notify-panel.py"), "--corner"],
+}
 
 # One palette with polybar and dunst
 BASE_CSS = b"""
@@ -89,8 +99,9 @@ def icon_button(icon, tip, kind=Gtk.Button):
 class SidePanel(Gtk.Window):
     """Full height down one edge of the monitor the pointer is on."""
 
-    def __init__(self, side, width):
+    def __init__(self, side, width, corner=None):
         super().__init__(type=Gtk.WindowType.POPUP)
+        self.corner, self.in_corner = corner, 0
         self.get_style_context().add_class(side)
         disp = Gdk.Display.get_default()
         _, px, py = disp.get_default_seat().get_pointer().get_position()[0:3]
@@ -122,7 +133,22 @@ class SidePanel(Gtk.Window):
         return False
 
     def watch_pointer(self):
-        _, px, py = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()[0:3]
+        disp = Gdk.Display.get_default()
+        _, px, py = disp.get_default_seat().get_pointer().get_position()[0:3]
+        g = disp.get_monitor_at_point(px, py).get_geometry()
+        left, top = px <= g.x + 1, py <= g.y + 1
+        right, bottom = px >= g.x + g.width - 2, py >= g.y + g.height - 2
+        c = "bl" if left and bottom else "tl" if left and top else "br" if right and bottom else None
+        if c and c != self.corner:
+            # two looks 100 ms apart, as hot-corner wants 150 ms of stay
+            self.in_corner += 1
+            if self.in_corner >= 2:
+                subprocess.Popen(CORNERS[c], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 stdin=subprocess.DEVNULL, start_new_session=True)
+                self.quit()
+                return False
+            return True
+        self.in_corner = 0
         x0, y0, x1, y1 = self.area
         if max(x0 - px, 0, px - x1) > AWAY or max(y0 - py, 0, py - y1) > AWAY:
             self.quit()

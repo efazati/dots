@@ -73,7 +73,7 @@ def is_paused():
 
 class Panel(side.SidePanel):
     def __init__(self):
-        super().__init__("right", WIDTH)
+        super().__init__("right", WIDTH, corner="br")
         self.rows = read_log()
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -86,7 +86,7 @@ class Panel(side.SidePanel):
         clear.connect("clicked", self.clear)
         head.pack_end(clear, False, False, 0)
         self.all = icon_button("view-list-symbolic", "Show all", Gtk.ToggleButton)
-        self.all.connect("toggled", lambda *_: self.fill())
+        self.all.connect("toggled", lambda b: (self.today.set_visible(not b.get_active()), self.fill()))
         head.pack_end(self.all, False, False, 0)
         self.count = label("", "app", wrap=False)
         head.pack_end(self.count, False, False, 0)
@@ -98,7 +98,11 @@ class Panel(side.SidePanel):
         scroll.add(self.list)
         scroll.get_style_context().add_class("list-end")
         outer.pack_start(scroll, True, True, 0)
-        outer.pack_end(today.Today(), False, False, 0)
+        # All of them is a long list: the foot steps aside so it has the
+        # height (with the foot in place the rest sat below the scroll and
+        # looked as if the button had done nothing).
+        self.today = today.Today()
+        outer.pack_end(self.today, False, False, 0)
         self.add(outer)
         self.fill()
 

@@ -21,6 +21,10 @@ LOCAL = datetime.datetime.now().astimezone().tzinfo
 
 CSS = b"""
 .foot { padding: 4px 0 4px 0; }
+.clock { margin: 2px 14px 10px 14px; }
+.clock-time { color: #F2F4F8; font-size: 30pt; font-weight: 300; font-feature-settings: "tnum"; }
+.clock-date { color: #E6E9EF; font-weight: bold; }
+.clock-sub { color: #8B93A1; font-size: 9pt; }
 .sect { color: #8B93A1; font-size: 8pt; font-weight: bold; letter-spacing: 1px; margin: 4px 14px 6px 14px; }
 
 .next { background-image: linear-gradient(135deg, #24304a, #1C1F26 70%); border: 1px solid #34466b;
@@ -223,6 +227,7 @@ class Today(Gtk.Box):
         self.agenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.wx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.wx.get_style_context().add_class("wx")
+        self.pack_start(self.clock(), False, False, 0)
         self.pack_start(self.agenda, False, False, 0)
         self.pack_start(self.wx, False, False, 0)
         self.pack_start(self.clocks(), False, False, 0)
@@ -368,6 +373,23 @@ class Today(Gtk.Box):
         self.wx.show_all()
         return False
 
+    # -- the time here, large: the bottom bar's clock is not in sight from
+    # every monitor, and the tiles below are for the other places
+
+    def clock(self):
+        row = Gtk.Box(spacing=14)
+        row.get_style_context().add_class("clock")
+        self.clock_time = label("", "clock-time", wrap=False)
+        row.pack_start(self.clock_time, False, False, 0)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        col.set_valign(Gtk.Align.CENTER)
+        self.clock_date = label("", "clock-date", wrap=False)
+        self.clock_sub = label("", "clock-sub", wrap=False)
+        col.pack_start(self.clock_date, False, False, 0)
+        col.pack_start(self.clock_sub, False, False, 0)
+        row.pack_start(col, True, True, 0)
+        return row
+
     # -- clocks
 
     def clocks(self):
@@ -393,6 +415,9 @@ class Today(Gtk.Box):
 
     def tick(self):
         here = datetime.datetime.now(LOCAL)
+        self.clock_time.set_text(here.strftime("%H:%M"))
+        self.clock_date.set_text(here.strftime("%A"))
+        self.clock_sub.set_text(here.strftime("%-d %B %Y") + f" · week {here.isocalendar()[1]}")
         for zone, tile, (_, t, sub) in self.tz:
             now = datetime.datetime.now(ZoneInfo(zone))
             day = 7 <= now.hour < 20

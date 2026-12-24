@@ -162,7 +162,7 @@ def workspaces():
 
 class Windows(side.SidePanel):
     def __init__(self):
-        super().__init__("left", WIDTH)
+        super().__init__("left", WIDTH, corner="tl")
         self.rows = []  # (button, window, hidden?) in order, for the keys
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         head = Gtk.Box(spacing=8)
