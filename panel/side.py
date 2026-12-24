@@ -30,6 +30,7 @@ CORNERS = {
     "bl": [os.path.join(DOTS, "bin/glance"), "1"],
     "tl": [os.path.join(DOTS, "panel/windows.py")],
     "br": [os.path.join(DOTS, "dunst/notify-panel.py"), "--corner"],
+    "tr": [os.path.join(DOTS, "panel/control.py")],
 }
 
 # One palette with polybar and dunst
@@ -37,6 +38,7 @@ BASE_CSS = b"""
 window { background: #14161B; }
 window.right { border-left: 1px solid #2E333D; }
 window.left { border-right: 1px solid #2E333D; }
+window.drop { border-bottom: 1px solid #2E333D; }
 .head { padding: 12px 14px 8px 14px; }
 .title { color: #E6E9EF; font-weight: bold; font-size: 11pt; }
 .btn { background: #1C1F26; color: #B8BFCC; border: 1px solid #2E333D;
@@ -99,19 +101,24 @@ def icon_button(icon, tip, kind=Gtk.Button):
 class SidePanel(Gtk.Window):
     """Full height down one edge of the monitor the pointer is on."""
 
-    def __init__(self, side, width, corner=None):
+    def __init__(self, side, width, corner=None, full=True):
+        """full: down the whole edge; otherwise as tall as what is in it,
+        from the top (the control centre)."""
         super().__init__(type=Gtk.WindowType.POPUP)
-        self.corner, self.in_corner = corner, 0
+        self.corner, self.in_corner, self.full = corner, 0, full
         self.get_style_context().add_class(side)
+        if not full:
+            self.get_style_context().add_class("drop")
         disp = Gdk.Display.get_default()
         _, px, py = disp.get_default_seat().get_pointer().get_position()[0:3]
         geo = disp.get_monitor_at_point(px, py).get_geometry()
         x = geo.x + geo.width - width if side == "right" else geo.x
         self.move(x, geo.y + TOP)
-        self.set_size_request(width, geo.height - TOP - BOTTOM)
+        self.set_size_request(width, geo.height - TOP - BOTTOM if full else -1)
         # From the screen's top to its bottom: the bar button above and the
-        # corner below both count as near.
+        # corner below both count as near. A drop-down ends where it does.
         self.area = (x, geo.y, x + width, geo.y + geo.height)
+        self.top = geo.y + TOP
         GLib.timeout_add(100, self.watch_pointer)
         self.connect("key-press-event", self.on_key)
         self.connect("button-press-event", self.on_click)
@@ -138,7 +145,8 @@ class SidePanel(Gtk.Window):
         g = disp.get_monitor_at_point(px, py).get_geometry()
         left, top = px <= g.x + 1, py <= g.y + 1
         right, bottom = px >= g.x + g.width - 2, py >= g.y + g.height - 2
-        c = "bl" if left and bottom else "tl" if left and top else "br" if right and bottom else None
+        c = ("bl" if left and bottom else "tl" if left and top else "br" if right and bottom
+             else "tr" if right and top else None)
         if c and c != self.corner:
             # two looks 100 ms apart, as hot-corner wants 150 ms of stay
             self.in_corner += 1
@@ -150,6 +158,8 @@ class SidePanel(Gtk.Window):
             return True
         self.in_corner = 0
         x0, y0, x1, y1 = self.area
+        if not self.full:
+            y1 = self.top + self.get_size()[1]
         if max(x0 - px, 0, px - x1) > AWAY or max(y0 - py, 0, py - y1) > AWAY:
             self.quit()
             return False

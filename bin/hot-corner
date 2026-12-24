@@ -3,6 +3,8 @@
   bottom-right  the notifications sidebar (dunst/notify-panel.py)
   bottom-left   glance, Deputy's page (bin/glance 1); again to put it away
   top-left      the open windows (panel/windows.py), a click goes to one
+  top-right     the control centre (panel/control.py): toggles, sound,
+                screen, keyboard, power
 
 A 2x2 input-only window sits in each corner and waits for the pointer to
 enter it, so nothing polls the pointer while it is elsewhere. The pointer
@@ -54,6 +56,10 @@ def glance():
     run(os.path.join(DOTS, "bin/glance"), "1")
 
 
+def control():
+    run(os.path.join(DOTS, "panel/control.py"))
+
+
 def windows():
     # panel/windows.py closes itself when run again while open
     run(os.path.join(DOTS, "panel/windows.py"))
@@ -64,6 +70,7 @@ CORNERS = {
     "br": (lambda x, y, w, h: (x + w - SIZE, y + h - SIZE), notifications),
     "bl": (lambda x, y, w, h: (x, y + h - SIZE), glance),
     "tl": (lambda x, y, w, h: (x, y), windows),
+    "tr": (lambda x, y, w, h: (x + w - SIZE, y), control),
 }
 
 d = display.Display()
