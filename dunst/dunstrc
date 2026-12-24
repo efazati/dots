@@ -83,19 +83,19 @@
     context = ctrl+shift+period
 
 [urgency_low]
-    timeout = 4
+    timeout = 10
     background = "#1C1F26"
     foreground = "#B8BFCC"
     frame_color = "#2E333D"
 
 [urgency_normal]
-    timeout = 8
+    timeout = 10
     background = "#1C1F26"
     foreground = "#E6E9EF"
     frame_color = "#3E4553"
 
 [urgency_critical]
-    timeout = 0
+    timeout = 10
     background = "#2A1C20"
     foreground = "#F4E6E8"
     frame_color = "#EF6B73"
@@ -179,3 +179,12 @@
 [keys]
     summary = "*"
     script = ~/bin/dunst-keys
+
+# Every notification goes after 10 seconds, critical ones too and whatever
+# timeout the app asked for (his ask, 24 Dec 2026): the bell's sidebar keeps
+# them all (dunst/notify-log.py), so nothing needs to stay on the screen to
+# be read later. A rule, and last, because a rule's timeout overrides the
+# app's, which the urgency timeouts above do not.
+[every_ten_seconds]
+    appname = "*"
+    timeout = 10

@@ -1,59 +1,33 @@
 #!/bin/bash
-# glance: Deputy's own web page as a desktop app. Super+d shows or hides the
-# first Deputy in glance/deputies (Deputy), Super+Shift+d the second (ISC); a
-# shown one hides the other. Since 21 Dec 2026, his choice: the page glance
-# used to draw itself (glance/index.html) always lagged the web, which had the
+# glance: Deputy's own web page as a desktop app. Super+d (or the bottom-left
+# hot corner) goes to the first Deputy in glance/deputies (Deputy), Super+
+# Shift+d to the second (ISC); the same key or corner again goes back to the
+# workspace he came from. Since 21 Dec 2026, his choice: the page glance used
+# to draw itself (glance/index.html) always lagged the web, which had the
 # reply suggestions, the wiki, the GitHub sheet and its keys first.
+#
+# Each Deputy is a workspace of its own, D:Deputy and I:ISC, since 24 Dec
+# 2026: floated over the workspace he was on, it was unclear what was under
+# it and where focus went (his words: confusing). The workspace comes up on
+# the monitor the pointer is on, so a corner of any screen brings it there.
 #
 # Each Deputy gets a Chromium app window of its own (no address bar, its own
 # profile so the window carries a class i3 can find, and so closing it never
-# touches the browser in use). Hidden windows wait in i3's scratchpad, so the
-# page is there at once, where it was left, instead of loading again.
+# touches the browser in use). It stays open on its workspace, so the page
+# is there at once, where it was left, instead of loading again.
 #
 # The first time, and every 25 days after (the page's cookie lasts 30), the
 # window opens on /login?t=<the page's token>, read over ssh from that Deputy
 # like everything else glance asks it. The page trades it for its cookie and
 # takes it out of the address at once.
 #
-# glance quick (Super+Alt+s, 23 Dec 2026): the first Deputy, shown and never
-# hidden by the key, on its Quick tab with what is on the clipboard in the box.
+# glance quick (Super+Alt+s, 23 Dec 2026): the first Deputy, gone to and never
+# left by the key, on its Quick tab with what is on the clipboard in the box.
 # glance sessions (Super+s, the same day): the same, on the sessions.
 set -u
-# glance fill: every glance window shown on this workspace takes the whole of
-# it, which is the screen less the i3 bar (the workspace's rect leaves the bar
-# out). His ask, 22 Dec 2026: full size, the bar still in sight. A fixed size
-# in the i3 config cannot say "the screen less the bar", and i3's fullscreen
-# covers the bar, so the size is read off i3 each time the window is shown;
-# it follows whichever monitor the workspace is on.
-#
-# Less 10 px all round: filled edge to edge, picom's blue focus glow (7 px,
-# picom.conf) went off the screen and nothing said it was over the others.
-# From 23 Dec the margin was 4% of the screen; on 24 Dec he wanted it full
-# size again, with the blue edge the other windows have, so the margin is
-# now only what the glow needs.
-fill() {
-  # The rect is cut to its monitor: with arch's gaps it starts at x -5 (sent
-  # as 4294967291) and is 10 px wider than the screen.
-  python3 -c '
-import json, subprocess
-q = lambda t: json.loads(subprocess.run(["i3-msg", "-t", t], capture_output=True, text=True).stdout)
-s32 = lambda v: v - (1 << 32) if v >= 1 << 31 else v
-w = next(w for w in q("get_workspaces") if w["focused"])
-o = next(o["rect"] for o in q("get_outputs") if o["name"] == w["output"])
-r = {k: s32(v) for k, v in w["rect"].items()}
-x0, y0 = max(r["x"], o["x"]), max(r["y"], o["y"])
-x1 = min(r["x"] + r["width"], o["x"] + o["width"])
-y1 = min(r["y"] + r["height"], o["y"] + o["height"])
-mx = my = 10
-x0, y0, x1, y1 = x0 + mx, y0 + my, x1 - mx, y1 - my
-subprocess.run(["i3-msg", "-q", "[class=\"^glance-\" workspace=__focused__] resize set %d px %d px, move position %d px %d px"
-                % (x1 - x0, y1 - y0, x0, y0)])'
-}
-if [ "${1:-}" = fill ]; then fill; exit; fi
+# "fill" was what i3 ran on a new floating glance window; there is none now
+if [ "${1:-}" = fill ]; then exit; fi
 DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
-# hides glance when focus or the workspace moves on (glance/watch.py); one
-# instance, so starting it on every call costs nothing
-setsid "$DOTS/glance/watch.py" >/dev/null 2>&1 </dev/null &
 list=$HOME/.config/glance/deputies; [ -f "$list" ] || list=$DOTS/glance/deputies
 n=${1:-1}
 key=
@@ -68,22 +42,11 @@ line=$(grep -v '^\s*#' "$list" | awk 'NF >= 4' | sed -n "${n}p")
 read -r name ssh user web <<<"$line"
 class="glance-$name"
 
-# Where each glance window is, asked of i3, not xdotool: xdotool --onlyvisible
-# missed the ISC window outright (21 Dec 2026), and a hidden one is in i3's
-# scratchpad, which only i3 can tell. Prints "<class> <shown|hidden>"; one on
-# another workspace counts as hidden, so the key brings it here.
-where() {
-  here=$(i3-msg -t get_workspaces | python3 -c 'import json,sys; print(next(w["name"] for w in json.load(sys.stdin) if w["focused"]))')
-  i3-msg -t get_tree | HERE="$here" python3 -c '
-import json, os, sys
-def walk(n, ws=""):
-    if n.get("type") == "workspace": ws = n.get("name", "")
-    c = (n.get("window_properties") or {}).get("class", "")
-    if c.startswith("glance-"): print(c, "shown" if ws == os.environ["HERE"] else "hidden")
-    for k in n.get("nodes", []) + n.get("floating_nodes", []): walk(k, ws)
-walk(json.load(sys.stdin))'
-}
-state=$(where)
+ws="${name:0:1}:$name"
+here=$(i3-msg -t get_workspaces | python3 -c 'import json,sys; print(next(w["name"] for w in json.load(sys.stdin) if w["focused"]))')
+prevfile="${XDG_RUNTIME_DIR:-/tmp}/glance-prev-$name"
+have=$(i3-msg -t get_tree | grep -c "\"class\":\"$class\"")
+
 # Quick or the sessions in a window that is up: the page's key for it. xdotool,
 # not a new address: the window keeps what it had loaded, and the key goes to the focused window, which i3 has just
 # made this one. --clearmodifiers: Super and Alt are still held.
@@ -108,23 +71,44 @@ to_key() {
   sleep 0.15
   xdotool key --clearmodifiers "$key"
 }
-# shown: hide it (the same key closes it); for quick or sessions, keep it and go there
-if grep -qx "$class shown" <<<"$state"; then
+# On its workspace already: back where he came from; quick or sessions stay
+# and press their key.
+if [ "$here" = "$ws" ]; then
   [ -n "$key" ] && { to_key; exit; }
-  exec i3-msg -q "[class=\"^$class\$\"] move scratchpad"
+  prev=$(cat "$prevfile" 2>/dev/null)
+  if [ -n "$prev" ] && [ "$prev" != "$ws" ]; then exec i3-msg -q "workspace \"$prev\""; fi
+  exec i3-msg -q "workspace back_and_forth"
 fi
-# the other glance, if it is up, steps aside
-for c in $(awk '$2 == "shown" {print $1}' <<<"$state"); do
-  i3-msg -q "[class=\"^$c\$\"] move scratchpad"
-done
-# hidden: bring it back as it was
-if grep -qx "$class hidden" <<<"$state"; then
-  i3-msg -q "[class=\"^$class\$\"] move scratchpad, scratchpad show"
-  fill
+echo "$here" > "$prevfile"
+
+# The monitor under the pointer: the corner he pushed, or where he looks.
+out=$(eval "$(xdotool getmouselocation --shell)"; i3-msg -t get_outputs | X=$X Y=$Y python3 -c '
+import json, os, sys
+x, y = int(os.environ["X"]), int(os.environ["Y"])
+for o in json.load(sys.stdin):
+    r = o["rect"]
+    if o["active"] and r["x"] <= x < r["x"] + r["width"] and r["y"] <= y < r["y"] + r["height"]:
+        print(o["name"])')
+go() {
+  # Moving the workspace while it is the focused one takes it to that
+  # monitor; one already shown on another monitor leaves that monitor on
+  # what it showed before it.
+  if [ -n "$out" ]; then
+    i3-msg -q "focus output \"$out\"; workspace \"$ws\"; move workspace to output \"$out\""
+  else
+    i3-msg -q "workspace \"$ws\""
+  fi
+}
+
+if [ "$have" -gt 0 ]; then
+  # A window from before 24 Dec floats in the scratchpad: bring it to its
+  # workspace, tiled. Already there, this changes nothing.
+  i3-msg -q "[class=\"^$class\$\"] move container to workspace \"$ws\", floating disable"
+  go
   [ -n "$key" ] && to_key
   exit
 fi
-
+go
 profile=$HOME/snap/chromium/common/glance-$name
 mkdir -p "$profile/Default"
 # Translate off where Chromium keeps it, in the profile: the flag for it did

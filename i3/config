@@ -141,8 +141,6 @@ exec --no-startup-id ~/.config/dunst/notify-log.py
 # glance, top-left the open windows. Found through the i3 link, like
 # dots-doctor: ~/bin may not be linked yet this early in a login.
 exec --no-startup-id sh -c '"$(readlink -f ~/.config/i3)/../bin/hot-corner"'
-# glance goes away when focus or the workspace moves on (glance/watch.py)
-exec --no-startup-id sh -c '"$(readlink -f ~/.config/i3)/../glance/watch.py"'
 # Applets
 exec --no-startup-id "nm-applet &"
 exec --no-startup-id "blueman-applet &"
@@ -217,8 +215,9 @@ bindsym $mod+Shift+d exec --no-startup-id ~/bin/glance 2
 bindsym $mod+$alt+s exec --no-startup-id ~/bin/glance quick
 # Super+s: Deputy on the sessions, the box ready (23 Dec 2026)
 bindsym $mod+s exec --no-startup-id ~/bin/glance sessions
-# a new glance window fills the workspace, the bar left in sight (bin/glance fill)
-for_window [class="^glance-"] floating enable, exec --no-startup-id ~/bin/glance fill
+# each glance on a workspace of its own (bin/glance), since 24 Dec 2026
+assign [class="^glance-Deputy$"] D:Deputy
+assign [class="^glance-ISC$"] I:ISC
 
 bindsym $mod+t exec firefox --new-tab --url google.com
 
