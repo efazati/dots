@@ -2,10 +2,10 @@
 """The notifications sidebar, opened from the bell in polybar or the
 bottom-right hot corner (bin/hot-corner).
 
-Lists what notify-log.py kept, newest first, the last 10 until the list
-icon asks for all, down the right edge of the monitor the pointer is on;
-today at its foot (panel/today.py: the next meeting, the weather, the
-clocks). How it opens and closes is panel/side.py's, shared with the
+Lists what notify-log.py kept, newest first, the recent ones until the
+list icon asks for all (the cleared ones too, dimmed), down the right
+edge of the monitor the pointer is on; today at its foot (panel/today.py:
+the next meeting, the weather, the clocks). How it opens and closes is panel/side.py's, shared with the
 window list.
 """
 import datetime, html, json, os, subprocess, sys, time
@@ -16,6 +16,12 @@ import today
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 LOG = os.path.expanduser("~/.cache/notify-log.jsonl")
+# Clear and × only put rows out of sight; the log keeps them and the list
+# icon brings them back, dimmed. They used to write the log back without
+# them, and he wanted back what he had cleared (24 Dec 2026): a clear is a
+# "seen", not a delete. The log trims itself at 300 lines (notify-log.py),
+# so nothing here grows without end.
+CLEARED = os.path.expanduser("~/.cache/notify-cleared.json")
 # Shown until the list icon asks for all: the last three hours (his ask, 24
 # Dec 2026: "everything from the last two or three hours"), and never fewer
 # than the last ten, so a quiet evening still shows something.
@@ -37,6 +43,7 @@ CSS = b"""
 .body { color: #B8BFCC; }
 .x { background: none; border: none; box-shadow: none; color: #5C6370; padding: 0 4px; min-height: 0; }
 .x:hover { color: #E6E9EF; }
+.card.gone { opacity: 0.45; }
 .list-end { border-bottom: 1px solid #2E333D; margin-bottom: 8px; }
 """
 
@@ -47,14 +54,24 @@ def read_log():
             rows = [json.loads(l) for l in f if l.strip()]
     except FileNotFoundError:
         rows = []
-    return rows[::-1]  # all of it: a drop or clear writes the file back whole
+    return rows[::-1]
 
 
-def write_log(rows_newest_first):
-    with open(LOG + ".tmp", "w") as f:
-        for r in reversed(rows_newest_first):
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    os.replace(LOG + ".tmp", LOG)
+def read_cleared():
+    try:
+        with open(CLEARED) as f:
+            c = json.load(f)
+        return float(c.get("before", 0)), set(c.get("dropped", []))
+    except (FileNotFoundError, ValueError, AttributeError):
+        return 0.0, set()
+
+
+def write_cleared(before, dropped):
+    # Only drops newer than the last clear need remembering.
+    dropped = sorted(t for t in dropped if t > before)
+    with open(CLEARED + ".tmp", "w") as f:
+        json.dump({"before": before, "dropped": dropped}, f)
+    os.replace(CLEARED + ".tmp", CLEARED)
 
 
 def ago(t):
@@ -79,6 +96,7 @@ class Panel(side.SidePanel):
     def __init__(self):
         super().__init__("right", WIDTH, corner="br")
         self.rows = read_log()
+        self.before, self.dropped = read_cleared()
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         head = Gtk.Box(spacing=8)
@@ -113,18 +131,22 @@ class Panel(side.SidePanel):
     def fill(self):
         for c in self.list.get_children():
             c.destroy()
-        if not self.rows:
-            self.list.pack_start(label("Nothing yet", "empty"), False, False, 0)
-            self.list.get_children()[0].set_xalign(0.5)
+        live = [r for r in self.rows if not self.gone(r)]
         since = time.time() - RECENT
-        recent = [r for r in self.rows if r.get("t", 0) >= since]
-        show = self.rows if self.all.get_active() else (recent if len(recent) >= FEW else self.rows[:FEW])
+        recent = [r for r in live if r.get("t", 0) >= since]
+        show = self.rows if self.all.get_active() else (recent if len(recent) >= FEW else live[:FEW])
+        if not show:
+            self.list.pack_start(label("All clear" if self.rows else "Nothing yet", "empty"), False, False, 0)
+            self.list.get_children()[0].set_xalign(0.5)
         hidden = len(self.rows) - len(show)
-        self.count.set_text(f"+{hidden} older" if hidden else "")
-        self.all.set_tooltip_text("Show the last 3 hours" if self.all.get_active() else f"Show all {len(self.rows)}")
-        for i, r in enumerate(show):
+        self.count.set_text(f"+{hidden} more" if hidden else "")
+        self.all.set_tooltip_text("Show the recent ones" if self.all.get_active()
+                                  else f"Show all {len(self.rows)}, cleared ones too")
+        for r in show:
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             card.get_style_context().add_class("card")
+            if self.gone(r):
+                card.get_style_context().add_class("gone")
             if r.get("urgency") == 2:
                 card.get_style_context().add_class("crit")
             top = Gtk.Box()
@@ -132,8 +154,9 @@ class Panel(side.SidePanel):
             x = Gtk.Button(label="×")
             x.get_style_context().add_class("x")
             x.set_valign(Gtk.Align.START)
-            x.connect("clicked", self.drop, i)
-            top.pack_end(x, False, False, 0)
+            x.connect("clicked", self.drop, r.get("t", 0))
+            if not self.gone(r):
+                top.pack_end(x, False, False, 0)
             card.pack_start(top, False, False, 0)
             if r.get("summary"):
                 card.pack_start(label(r["summary"], "sum", 2), False, False, 0)
@@ -142,14 +165,19 @@ class Panel(side.SidePanel):
             self.list.pack_start(card, False, False, 0)
         self.list.show_all()
 
-    def drop(self, _btn, i):
-        del self.rows[i]
-        write_log(self.rows)
+    def gone(self, r):
+        t = r.get("t", 0)
+        return t <= self.before or t in self.dropped
+
+    def drop(self, _btn, t):
+        self.dropped.add(t)
+        write_cleared(self.before, self.dropped)
         self.fill()
 
     def clear(self, _btn):
-        self.rows = []
-        write_log([])
+        self.before = max([r.get("t", 0) for r in self.rows] + [time.time()])
+        self.dropped = set()
+        write_cleared(self.before, self.dropped)
         subprocess.run(["dunstctl", "close-all"], capture_output=True)
         self.fill()
 
