@@ -2,7 +2,7 @@
 """Hot corners: push the pointer into a corner of any monitor and
   bottom-right  the notifications sidebar (dunst/notify-panel.py)
   bottom-left   glance, Deputy's page (bin/glance 1); again to put it away
-  top-left      the open windows (rofi), a click goes to one
+  top-left      the open windows (panel/windows.py), a click goes to one
 
 A 2x2 input-only window sits in each corner and waits for the pointer to
 enter it, so nothing polls the pointer while it is elsewhere. The pointer
@@ -55,14 +55,8 @@ def glance():
 
 
 def windows():
-    if subprocess.run(["pgrep", "-x", "rofi"], capture_output=True).returncode == 0:
-        subprocess.run(["pkill", "-x", "rofi"])
-        return
-    # In the corner it came from, under the top bar; one click goes to the
-    # window (rofi's default wants a double click).
-    run("rofi", "-show", "window", "-me-select-entry", "", "-me-accept-entry", "MousePrimary",
-        "-theme-str", "window { location: north west; anchor: north west;"
-        " x-offset: 8px; y-offset: 44px; width: 520px; }")
+    # panel/windows.py closes itself when run again while open
+    run(os.path.join(DOTS, "panel/windows.py"))
 
 
 # corner -> (where in a monitor of x, y, w, h, what it does)
