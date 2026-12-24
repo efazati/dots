@@ -24,7 +24,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 HERE = os.path.dirname(os.path.realpath(__file__))
 LOG = os.path.expanduser("~/.cache/notify-log.jsonl")
 PID = os.path.expanduser("~/.cache/notify-panel.pid")
-SHOW = 100
+FEW = 10     # shown until the list icon asks for all
 WIDTH = 400
 TOP = 44     # under the top bar (24pt + its 4pt border)
 BOTTOM = 44  # above the bottom bar
@@ -47,8 +47,10 @@ window { background: #14161B; border-left: 1px solid #2E333D; }
 .title { color: #E6E9EF; font-weight: bold; font-size: 11pt; }
 .muted { color: #EF6B73; font-size: 9pt; }
 .btn { background: #1C1F26; color: #B8BFCC; border: 1px solid #2E333D;
-       border-radius: 8px; padding: 2px 10px; box-shadow: none; text-shadow: none; }
+       border-radius: 8px; padding: 4px 6px; box-shadow: none; text-shadow: none; }
 .btn:hover { background: #262A33; color: #E6E9EF; }
+.btn:checked { background: #2E333D; color: #F0C674; border-color: #F0C674; }
+.btn image { -gtk-icon-style: symbolic; }
 .card { background: #1C1F26; border: 1px solid #2E333D; border-radius: 10px;
         padding: 10px 12px; margin: 0 12px 8px 12px; }
 .card.crit { border-color: #EF6B73; background: #2A1C20; }
@@ -68,7 +70,7 @@ def read_log():
             rows = [json.loads(l) for l in f if l.strip()]
     except FileNotFoundError:
         rows = []
-    return rows[::-1][:SHOW]
+    return rows[::-1]  # all of it: a drop or clear writes the file back whole
 
 
 def write_log(rows_newest_first):
@@ -112,6 +114,15 @@ def label(text, cls, lines=0, wrap=True):
     return l
 
 
+def icon_button(icon, tip, kind=Gtk.Button):
+    b = kind()
+    b.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU))
+    b.set_tooltip_text(tip)
+    b.get_style_context().add_class("btn")
+    b.set_valign(Gtk.Align.CENTER)
+    return b
+
+
 class Panel(Gtk.Window):
     def __init__(self):
         super().__init__(type=Gtk.WindowType.POPUP)
@@ -128,11 +139,14 @@ class Panel(Gtk.Window):
         head.pack_start(label("Notifications", "title", wrap=False), False, False, 0)
         if is_paused():
             head.pack_start(label("muted", "muted", wrap=False), False, False, 0)
-        clear = Gtk.Button(label="Clear all")
-        clear.get_style_context().add_class("btn")
-        clear.set_valign(Gtk.Align.CENTER)
+        clear = icon_button("edit-clear-all-symbolic", "Clear all")
         clear.connect("clicked", self.clear)
         head.pack_end(clear, False, False, 0)
+        self.all = icon_button("view-list-symbolic", "Show all", Gtk.ToggleButton)
+        self.all.connect("toggled", lambda *_: self.fill())
+        head.pack_end(self.all, False, False, 0)
+        self.count = label("", "app", wrap=False)
+        head.pack_end(self.count, False, False, 0)
         outer.pack_start(head, False, False, 0)
 
         self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -153,7 +167,11 @@ class Panel(Gtk.Window):
         if not self.rows:
             self.list.pack_start(label("Nothing yet", "empty"), False, False, 0)
             self.list.get_children()[0].set_xalign(0.5)
-        for i, r in enumerate(self.rows):
+        show = self.rows if self.all.get_active() else self.rows[:FEW]
+        hidden = len(self.rows) - len(show)
+        self.count.set_text(f"+{hidden}" if hidden else "")
+        self.all.set_tooltip_text("Show the last 10" if self.all.get_active() else f"Show all {len(self.rows)}")
+        for i, r in enumerate(show):
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             card.get_style_context().add_class("card")
             if r.get("urgency") == 2:

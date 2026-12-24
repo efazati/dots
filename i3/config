@@ -137,6 +137,8 @@ floating_modifier $mod
 exec --no-startup-id "dunst"
 # keeps every notification, muted ones too, for the sidebar behind the bell
 exec --no-startup-id ~/.config/dunst/notify-log.py
+# bottom-right corner of any monitor opens that sidebar too
+exec --no-startup-id ~/.config/dunst/hot-corner.py
 # Applets
 exec --no-startup-id "nm-applet &"
 exec --no-startup-id "blueman-applet &"
