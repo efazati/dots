@@ -21,8 +21,8 @@
 # like everything else glance asks it. The page trades it for its cookie and
 # takes it out of the address at once.
 #
-# glance quick (Super+Alt+s, 23 Dec 2026): the first Deputy, gone to and never
-# left by the key, on its Quick tab with what is on the clipboard in the box.
+# glance quick (Super+Alt+s, 23 Dec 2026): the first Deputy, gone to
+# on its Quick tab with what is on the clipboard in the box; again, back.
 # glance sessions (Super+s, the same day): the same, on the sessions.
 set -u
 # "fill" was what i3 ran on a new floating glance window; there is none now
@@ -71,10 +71,11 @@ to_key() {
   sleep 0.15
   xdotool key --clearmodifiers "$key"
 }
-# On its workspace already: back where he came from; quick or sessions stay
-# and press their key.
+# On its workspace already: back where he came from, for quick and sessions
+# too (his ask, 24 Dec 2026, of the bar's Sessions and Quick buttons: a
+# second press goes back, as Super+d does; they used to stay and press
+# their key again).
 if [ "$here" = "$ws" ]; then
-  [ -n "$key" ] && { to_key; exit; }
   prev=$(cat "$prevfile" 2>/dev/null)
   if [ -n "$prev" ] && [ "$prev" != "$ws" ]; then exec i3-msg -q "workspace \"$prev\""; fi
   exec i3-msg -q "workspace back_and_forth"
