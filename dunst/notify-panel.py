@@ -8,7 +8,7 @@ today at its foot (panel/today.py: the next meeting, the weather, the
 clocks). How it opens and closes is panel/side.py's, shared with the
 window list.
 """
-import datetime, html, json, os, subprocess, sys
+import datetime, html, json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "panel"))
 import side
 from side import Gdk, GLib, Gtk, icon_button, label
@@ -16,7 +16,11 @@ import today
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 LOG = os.path.expanduser("~/.cache/notify-log.jsonl")
-FEW = 10     # shown until the list icon asks for all
+# Shown until the list icon asks for all: the last three hours (his ask, 24
+# Dec 2026: "everything from the last two or three hours"), and never fewer
+# than the last ten, so a quiet evening still shows something.
+RECENT = 3 * 3600
+FEW = 10
 WIDTH = 400
 
 PID = side.claim("notify-panel")
@@ -112,10 +116,12 @@ class Panel(side.SidePanel):
         if not self.rows:
             self.list.pack_start(label("Nothing yet", "empty"), False, False, 0)
             self.list.get_children()[0].set_xalign(0.5)
-        show = self.rows if self.all.get_active() else self.rows[:FEW]
+        since = time.time() - RECENT
+        recent = [r for r in self.rows if r.get("t", 0) >= since]
+        show = self.rows if self.all.get_active() else (recent if len(recent) >= FEW else self.rows[:FEW])
         hidden = len(self.rows) - len(show)
-        self.count.set_text(f"+{hidden}" if hidden else "")
-        self.all.set_tooltip_text("Show the last 10" if self.all.get_active() else f"Show all {len(self.rows)}")
+        self.count.set_text(f"+{hidden} older" if hidden else "")
+        self.all.set_tooltip_text("Show the last 3 hours" if self.all.get_active() else f"Show all {len(self.rows)}")
         for i, r in enumerate(show):
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             card.get_style_context().add_class("card")
