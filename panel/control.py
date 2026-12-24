@@ -672,40 +672,60 @@ class Control(side.SidePanel):
     # -- now playing
 
     def nowplaying(self):
+        """The player, kept live while the panel is open: the title and the
+        play button follow the player each second and straight after a
+        button. Read only when the panel opened, the song after Next stayed
+        the one before it (his report, 24 Dec 2026)."""
         p = first(player)
         if not p:
             return None
-        name, st = p
-        meta = sh("playerctl", "-p", name, "metadata", "--format", "{{title}}\t{{artist}}").split("\t")
-        if not meta or not meta[0]:
-            return None
+        self.np_name = p[0]
         box = boxed(Gtk.Box(spacing=10))
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         col.set_valign(Gtk.Align.CENTER)
-        col.pack_start(label(meta[0], "np-title", wrap=False), False, False, 0)
-        if len(meta) > 1 and meta[1]:
-            col.pack_start(label(meta[1], "np-artist", wrap=False), False, False, 0)
+        self.np_title = label("", "np-title", wrap=False)
+        self.np_artist = label("", "np-artist", wrap=False)
+        col.pack_start(self.np_title, False, False, 0)
+        col.pack_start(self.np_artist, False, False, 0)
         box.pack_start(col, True, True, 0)
-        play = [None]
 
         def btn(ic, cmd):
             b = Gtk.Button()
             b.get_style_context().add_class("ic")
-            img = icon(ic, 18)
-            b.add(img)
+            g = icon(ic, 18)
+            b.add(g)
 
             def go(*_):
-                sh("playerctl", "-p", name, cmd)
-                if cmd == "play-pause":
-                    playing = sh("playerctl", "-p", name, "status") == "Playing"
-                    img.set_markup(glyph_markup("media-playback-pause-symbolic" if playing else
-                                                "media-playback-start-symbolic", 18))
+                sh("playerctl", "-p", self.np_name, cmd)
+                # the player takes a moment to say what it plays now
+                GLib.timeout_add(250, self.np_tick, box, True)
+                GLib.timeout_add(800, self.np_tick, box, True)
             b.connect("clicked", go)
             box.pack_start(b, False, False, 0)
+            return g
         btn("media-skip-backward-symbolic", "previous")
-        btn("media-playback-pause-symbolic" if st == "Playing" else "media-playback-start-symbolic", "play-pause")
+        self.np_play = btn("media-playback-start-symbolic", "play-pause")
         btn("media-skip-forward-symbolic", "next")
+        self.np_tick(box)
+        GLib.timeout_add_seconds(1, self.np_tick, box)
         return box
+
+    def np_tick(self, box, once=False):
+        # stops with the panel hidden or this box replaced by a rebuild
+        if not once and (not self.get_visible() or box.get_parent() is None):
+            return False
+        # the one playing now, if another player has started since
+        playing = next((n for n in sh("playerctl", "-l").splitlines()
+                        if sh("playerctl", "-p", n, "status") == "Playing"), None)
+        if playing:
+            self.np_name = playing
+        out = sh("playerctl", "-p", self.np_name, "metadata", "--format", "{{status}}\t{{title}}\t{{artist}}")
+        st, title, artist = (out.split("\t") + ["", "", ""])[:3]
+        self.np_title.set_text(title or "Nothing playing")
+        self.np_artist.set_text(artist)
+        self.np_play.set_markup(glyph_markup("media-playback-pause-symbolic" if st == "Playing" else
+                                             "media-playback-start-symbolic", 18))
+        return not once
 
     # -- power
 
