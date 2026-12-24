@@ -16,7 +16,8 @@ click a close and not a reopen.
 Running it again while one is open closes that one instead, for a key
 binding.
 """
-import datetime, html, json, os, signal, subprocess, sys
+import datetime, html, json, os, signal, subprocess, sys, threading, time, urllib.request
+from zoneinfo import ZoneInfo
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -67,7 +68,77 @@ window { background: #14161B; border-left: 1px solid #2E333D; }
 .x:hover { color: #E6E9EF; }
 .empty { color: #5C6370; margin-top: 40px; }
 scrollbar slider { background: #2E333D; min-width: 4px; }
+.foot { border-top: 1px solid #2E333D; padding: 10px 14px 12px 14px; }
+.temp { color: #E6E9EF; font-size: 20pt; font-weight: bold; }
+.wx { color: #B8BFCC; }
+.wx-dim { color: #8B93A1; font-size: 9pt; }
+.rain { color: #6CB6FF; font-size: 9pt; }
+.wx-icon { color: #F0C674; }
+.tz { color: #E6E9EF; font-feature-settings: "tnum"; }
+.tz-code { color: #8B93A1; font-size: 8pt; }
+.tz-day { color: #F5C26B; }
+.tz-night { color: #7F8CB3; }
 """
+
+# The foot of the panel: the weather here and the clocks of polybar's bottom
+# bar (polybar/scripts/time.sh), so a look at the notifications also says
+# whether it will rain and who is awake. Tullamore by its town centre.
+LAT, LON = 53.27, -7.49
+WEATHER = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
+           "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day"
+           "&hourly=precipitation_probability,precipitation"
+           "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum"
+           "&timezone=Europe%%2FDublin&forecast_days=2" % (LAT, LON))
+WX_CACHE = os.path.expanduser("~/.cache/notify-weather.json")
+WX_FRESH = 20 * 60
+ZONES = [("DUB", "Europe/Dublin"), ("PDT", "America/Los_Angeles"), ("EST", "America/New_York"),
+         ("IR", "Asia/Tehran"), ("OM", "Asia/Muscat")]
+
+
+def wx_icon(code, day):
+    # WMO weather codes, as Open-Meteo gives them
+    if code == 0:
+        return "weather-clear-symbolic" if day else "weather-clear-night-symbolic"
+    if code in (1, 2):
+        return "weather-few-clouds-symbolic" if day else "weather-few-clouds-night-symbolic"
+    if code == 3:
+        return "weather-overcast-symbolic"
+    if code in (45, 48):
+        return "weather-fog-symbolic"
+    if code in (51, 53, 55, 56, 57, 80):
+        return "weather-showers-scattered-symbolic"
+    if code in (61, 63, 65, 66, 67, 81, 82):
+        return "weather-showers-symbolic"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "weather-snow-symbolic"
+    if code in (95, 96, 99):
+        return "weather-storm-symbolic"
+    return "weather-overcast-symbolic"
+
+
+WX_WORDS = {0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog",
+            51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 61: "Light rain", 63: "Rain",
+            65: "Heavy rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 80: "Showers",
+            81: "Showers", 82: "Heavy showers", 95: "Thunderstorm"}
+
+
+def rain_line(w):
+    """When it rains next today, from the hourly chances: what a look at the
+    sky cannot tell."""
+    now = datetime.datetime.now().strftime("%Y-%m-%dT%H:00")
+    today = now[:10]
+    hours = [(t, p, mm) for t, p, mm in zip(w["hourly"]["time"], w["hourly"]["precipitation_probability"],
+                                            w["hourly"]["precipitation"]) if t >= now and t[:10] == today]
+    wet = [(t, p) for t, p, mm in hours if (p or 0) >= 50 or (mm or 0) >= 0.3]
+    if not wet:
+        rest = max([p or 0 for _, p, _ in hours] or [0])
+        return f"Dry the rest of today ({rest}% at most)"
+    first = wet[0][0][11:16]
+    dry = next((t for t, p, mm in hours if t > wet[0][0] and (p or 0) < 30 and (mm or 0) < 0.1), None)
+    when = "now" if wet[0][0] == now else f"from {first}"
+    till = f" till {dry[11:16]}" if dry else ", on and off all day"
+    return f"Rain {when}{till}, {max(p for _, p in wet)}%"
+
 
 
 def read_log():
@@ -167,12 +238,99 @@ class Panel(Gtk.Window):
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.add(self.list)
         outer.pack_start(scroll, True, True, 0)
+        outer.pack_end(self.foot(), False, False, 0)
         self.add(outer)
         self.fill()
 
         self.connect("key-press-event", lambda w, e: e.keyval == Gdk.KEY_Escape and self.quit())
         self.connect("button-press-event", self.on_click)
         self.connect("map-event", self.grab)
+
+    def foot(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.get_style_context().add_class("foot")
+        wx = Gtk.Box(spacing=12)
+        self.wx_img = Gtk.Image.new_from_icon_name("weather-overcast-symbolic", Gtk.IconSize.DND)
+        self.wx_img.set_pixel_size(36)
+        self.wx_img.get_style_context().add_class("wx-icon")
+        wx.pack_start(self.wx_img, False, False, 0)
+        self.wx_temp = label("--°", "temp", wrap=False)
+        wx.pack_start(self.wx_temp, False, False, 0)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        right.set_valign(Gtk.Align.CENTER)
+        self.wx_what = label("Weather…", "wx", wrap=False)
+        self.wx_range = label("", "wx-dim", wrap=False)
+        right.pack_start(self.wx_what, False, False, 0)
+        right.pack_start(self.wx_range, False, False, 0)
+        wx.pack_start(right, True, True, 0)
+        box.pack_start(wx, False, False, 0)
+        self.wx_rain = label("", "rain")
+        box.pack_start(self.wx_rain, False, False, 0)
+
+        grid = Gtk.Grid(column_spacing=0, row_spacing=2, column_homogeneous=True)
+        self.clocks = []
+        for i, (code, zone) in enumerate(ZONES):
+            c = label(code, "tz-code", wrap=False)
+            c.set_xalign(0.5)
+            t = Gtk.Label()
+            t.set_xalign(0.5)
+            grid.attach(c, i, 0, 1, 1)
+            grid.attach(t, i, 1, 1, 1)
+            self.clocks.append((zone, t))
+        box.pack_start(grid, False, False, 0)
+        self.tick()
+        GLib.timeout_add_seconds(10, self.tick)
+        self.weather()
+        return box
+
+    def tick(self):
+        today = datetime.datetime.now().strftime("%a")
+        for zone, t in self.clocks:
+            now = datetime.datetime.now(ZoneInfo(zone))
+            cls = "tz-day" if 7 <= now.hour < 20 else "tz-night"
+            sym = "☀" if cls == "tz-day" else "☾"
+            day = now.strftime("%a")
+            day = f" <span size='small' foreground='#8B93A1'>{day}</span>" if day != today else ""
+            t.set_markup(f"<span foreground='{'#F5C26B' if cls == 'tz-day' else '#7F8CB3'}'>{sym}</span> "
+                         f"<span foreground='#E6E9EF'>{now:%H:%M}</span>{day}")
+        return True
+
+    def weather(self):
+        # What was fetched last shows at once; a fresh copy, when the last is
+        # over 20 minutes old, on a thread so the panel never waits on the net.
+        try:
+            cached = json.load(open(WX_CACHE))
+            self.show_weather(cached)
+            if time.time() - cached.get("_at", 0) < WX_FRESH:
+                return
+        except (FileNotFoundError, ValueError):
+            pass
+
+        def get():
+            try:
+                with urllib.request.urlopen(WEATHER, timeout=8) as r:
+                    w = json.load(r)
+                w["_at"] = time.time()
+                with open(WX_CACHE + ".tmp", "w") as f:
+                    json.dump(w, f)
+                os.replace(WX_CACHE + ".tmp", WX_CACHE)
+                GLib.idle_add(self.show_weather, w)
+            except Exception:
+                GLib.idle_add(self.wx_what.set_text, "Weather unavailable")
+        threading.Thread(target=get, daemon=True).start()
+
+    def show_weather(self, w):
+        try:
+            c, d = w["current"], w["daily"]
+            self.wx_img.set_from_icon_name(wx_icon(c["weather_code"], c["is_day"]), Gtk.IconSize.DND)
+            self.wx_temp.set_text(f"{round(c['temperature_2m'])}°")
+            self.wx_what.set_text(f"{WX_WORDS.get(c['weather_code'], 'Cloudy')}, feels {round(c['apparent_temperature'])}°")
+            self.wx_range.set_text(f"{round(d['temperature_2m_min'][0])}° to {round(d['temperature_2m_max'][0])}°"
+                                   f" · wind {round(c['wind_speed_10m'])} km/h")
+            self.wx_rain.set_text(rain_line(w))
+        except (KeyError, IndexError, TypeError):
+            pass
+        return False
 
     def fill(self):
         for c in self.list.get_children():
