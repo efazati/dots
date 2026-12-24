@@ -16,7 +16,7 @@ Every value is read when it opens: these are the machine's own tools
 (nmcli, bluetoothctl, pactl, xbacklight, xset, system76-power, playerctl),
 nothing is kept in between. How it opens and closes is panel/side.py's.
 """
-import ctypes, datetime, glob, os, re, subprocess, sys
+import ctypes, datetime, glob, os, re, signal, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import side
@@ -24,7 +24,7 @@ from side import Gdk, GLib, Gtk, Pango, label
 
 DOTS = side.DOTS
 WIDTH = 400
-PID = side.claim("control-panel")
+PID = os.path.expanduser("~/.cache/control-panel.pid")
 
 CSS = b"""
 .cc { padding: 14px 14px 12px 14px; }
@@ -40,9 +40,9 @@ CSS = b"""
              border-radius: 14px; }
 .tile-body:hover { background: rgba(255,255,255,0.04); }
 .tile-ic { background: #2A2F3A; border-radius: 15px; min-width: 30px; min-height: 30px; }
-.tile-ic image { color: #B8BFCC; }
+.tile-ic .gl { color: #B8BFCC; }
 .tile.on .tile-ic { background: #6CB6FF; }
-.tile.on .tile-ic image { color: #0E1420; }
+.tile.on .tile-ic .gl { color: #0E1420; }
 .tile-name { color: #E6E9EF; font-weight: bold; font-size: 9pt; }
 .tile-sub { color: #8B93A1; font-size: 8pt; }
 .tile.on .tile-sub { color: #A9C6EE; }
@@ -69,7 +69,7 @@ scale slider { min-width: 16px; min-height: 16px; background: #F2F4F8; border-ra
 .pseg:hover { color: #E6E9EF; background: #1C1F26; }
 .pseg.on { background-image: linear-gradient(160deg, #6CB6FF, #4f8fd6); color: #0E1420; font-weight: bold;
            box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
-.pseg.on image { color: #0E1420; }
+.pseg.on .gl { color: #0E1420; }
 .pseg:disabled { color: #3c424e; }
 
 .net { background: none; border: none; box-shadow: none; padding: 4px 6px; border-radius: 8px; }
@@ -84,18 +84,18 @@ scale slider { min-width: 16px; min-height: 16px; background: #F2F4F8; border-ra
 .pw { background: none; border: none; box-shadow: none; text-shadow: none; padding: 2px 0; }
 .pw-disc { border-radius: 21px; min-width: 42px; min-height: 42px; background: #1C1F26; border: 1px solid #2E333D; }
 .pw-name { color: #8B93A1; font-size: 7pt; }
-.pw-lock .pw-disc image { color: #6CB6FF; }
-.pw-sleep .pw-disc image { color: #C792EA; }
-.pw-out .pw-disc image { color: #F5A65B; }
-.pw-boot .pw-disc image { color: #F0C674; }
-.pw-off .pw-disc image { color: #EF6B73; }
+.pw-lock .pw-disc .gl { color: #6CB6FF; }
+.pw-sleep .pw-disc .gl { color: #C792EA; }
+.pw-out .pw-disc .gl { color: #F5A65B; }
+.pw-boot .pw-disc .gl { color: #F0C674; }
+.pw-off .pw-disc .gl { color: #EF6B73; }
 .pw-lock:hover .pw-disc { background: #1d2a3d; border-color: #6CB6FF; }
 .pw-sleep:hover .pw-disc { background: #2a2236; border-color: #C792EA; }
 .pw-out:hover .pw-disc { background: #33281c; border-color: #F5A65B; }
 .pw-boot:hover .pw-disc { background: #322d1c; border-color: #F0C674; }
 .pw-off:hover .pw-disc { background: #3a1f24; border-color: #EF6B73; }
 .pw.ask .pw-disc { background: #EF6B73; border-color: #EF6B73; }
-.pw.ask .pw-disc image { color: #1C1F26; }
+.pw.ask .pw-disc .gl { color: #1C1F26; }
 .pw.ask .pw-name { color: #EF6B73; font-weight: bold; }
 """
 
@@ -288,15 +288,44 @@ def boxed(child, cls="box"):
     return child
 
 
+# Material Design icons from Symbols Nerd Font (dots-doctor installs it):
+# the theme's symbolic icons came in mixed weights and sizes and he found
+# them plain. Keyed by the theme names the code used, or "nf:<codepoint>".
+GLYPHS = {
+    "network-wireless-signal-excellent-symbolic": "f05a9", "network-wireless-signal-good-symbolic": "f05a9",
+    "network-wireless-signal-weak-symbolic": "f05a9", "network-wireless-offline-symbolic": "f05aa",
+    "bluetooth-active-symbolic": "f00af", "bluetooth-disabled-symbolic": "f00b2", "network-vpn-symbolic": "f099d",
+    "notifications-disabled-symbolic": "f009b", "night-light-symbolic": "f0176",
+    "microphone-sensitivity-muted-symbolic": "f036d", "audio-input-microphone-symbolic": "f036c",
+    "audio-volume-high-symbolic": "f057e", "audio-volume-muted-symbolic": "f0581",
+    "display-brightness-symbolic": "f00e0", "input-keyboard-symbolic": "f030c", "video-display-symbolic": "f0379",
+    "power-profile-balanced-symbolic": "f05d1", "power-profile-power-saver-symbolic": "f032a",
+    "power-profile-performance-symbolic": "f04c5", "system-lock-screen-symbolic": "f033e",
+    "weather-clear-night-symbolic": "f04b2", "system-log-out-symbolic": "f0343", "system-reboot-symbolic": "f0709",
+    "system-shutdown-symbolic": "f0425", "audio-speakers-symbolic": "f04c3", "audio-headphones-symbolic": "f02cb",
+    "emblem-system-symbolic": "f0493", "media-skip-backward-symbolic": "f04ae", "media-playback-start-symbolic": "f040a",
+    "media-playback-pause-symbolic": "f03e4", "media-skip-forward-symbolic": "f04ad",
+}
+
+
+def glyph_markup(name, size):
+    cp = name[3:] if name.startswith("nf:") else GLYPHS.get(name, "f0766")
+    return f"<span font_desc='Symbols Nerd Font {size}px'>{chr(int(cp, 16))}</span>"
+
+
 def icon(name, size=16):
-    i = Gtk.Image.new_from_icon_name(name, Gtk.IconSize.MENU)
-    i.set_pixel_size(size)
-    return i
+    l = Gtk.Label()
+    l.set_markup(glyph_markup(name, size))
+    l.get_style_context().add_class("gl")
+    return l
 
 
 class Control(side.SidePanel):
     def __init__(self):
-        super().__init__("right", WIDTH, full=False)
+        # Stays until a click outside or Escape (his ask): it is used, not
+        # glanced at, and the pointer leaving it on the way to a slider's
+        # end closed it.
+        super().__init__("right", WIDTH, full=False, away=False)
         self.col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.col.get_style_context().add_class("cc")
         # A popup takes its content's natural width, which the long names
@@ -308,6 +337,12 @@ class Control(side.SidePanel):
         hold.set_propagate_natural_height(True)
         hold.add(self.col)
         self.add(hold)
+        self.build()
+        GLib.timeout_add_seconds(5, self.tick)
+
+    def build(self):
+        for c in self.col.get_children():
+            c.destroy()
         self.col.pack_start(self.header(), False, False, 0)
         self.col.pack_start(self.tiles(), False, False, 0)
         self.netbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -318,7 +353,26 @@ class Control(side.SidePanel):
         if np:
             self.col.pack_start(np, False, False, 0)
         self.col.pack_start(self.power(), False, False, 0)
-        GLib.timeout_add_seconds(5, self.tick)
+        self.col.show_all()
+
+    # -- resident: it is built once and shown on the bar's click, so a click
+    # shows it at once rather than after Python, GTK and fourteen tools
+    # have started (0.4 to 0.9 s, which he found slow). What it shows is
+    # what it read last; a fresh read lands a moment after it appears.
+
+    def toggle(self):
+        if self.get_visible():
+            self.quit()
+        else:
+            self.place()
+            self.show_all()
+            self.watch()
+            refresh(self)
+        return True
+
+    def quit(self, *_):
+        Gdk.Display.get_default().get_default_seat().ungrab()
+        self.hide()
 
     # -- clock and battery
 
@@ -601,8 +655,8 @@ class Control(side.SidePanel):
                                          lambda g: (kb_set(g), self.fill_settings())), False, False, 0)
         ext = first(screens)
         self.setbox.pack_start(self.segs("SCREEN", "video-display-symbolic",
-                                         [("laptop", "Laptop"), ("external", "Monitor"),
-                                          ("right", "Extend"), ("mirror", "Mirror")],
+                                         [("laptop", "Laptop", "nf:f0322"), ("external", "Monitor", "nf:f0379"),
+                                          ("right", "Extend", "nf:f037a"), ("mirror", "Mirror", "nf:f018f")],
                                          None, lambda k: self.leave(os.path.join(DOTS, "bin/screen-layout"), k),
                                          enabled=bool(ext)), False, False, 0)
         prof = first(profile)
@@ -644,8 +698,8 @@ class Control(side.SidePanel):
                 sh("playerctl", "-p", name, cmd)
                 if cmd == "play-pause":
                     playing = sh("playerctl", "-p", name, "status") == "Playing"
-                    img.set_from_icon_name("media-playback-pause-symbolic" if playing else
-                                           "media-playback-start-symbolic", Gtk.IconSize.MENU)
+                    img.set_markup(glyph_markup("media-playback-pause-symbolic" if playing else
+                                                "media-playback-start-symbolic", 18))
             b.connect("clicked", go)
             box.pack_start(b, False, False, 0)
         btn("media-skip-backward-symbolic", "previous")
@@ -693,9 +747,48 @@ class Control(side.SidePanel):
         return row
 
 
-with ThreadPoolExecutor(8) as pool:
-    for key in [(wifi, ()), (bluetooth, ()), (vpn, ()), (sh, ("dunstctl", "is-paused")), (caffeine, ()),
-                (volume, ("source",)), (volume, ("sink",)), (sinks, ()), (battery, ()), (layouts, ()),
-                (screens, ()), (profile, ()), (player, ()), (brightness, ())]:
-        PRE[key] = pool.submit(key[0], *key[1])
-    side.run(Control, CSS, PID)
+READS = [(wifi, ()), (bluetooth, ()), (vpn, ()), (sh, ("dunstctl", "is-paused")), (caffeine, ()),
+         (volume, ("source",)), (volume, ("sink",)), (sinks, ()), (battery, ()), (layouts, ()),
+         (screens, ()), (profile, ()), (player, ()), (brightness, ())]
+POOL = ThreadPoolExecutor(8)
+
+
+def prefetch():
+    for key in READS:
+        PRE[key] = POOL.submit(key[0], *key[1])
+
+
+def refresh(panel):
+    """Read everything on threads, then rebuild on GTK's thread."""
+    prefetch()
+    futures = list(PRE.values())
+
+    def wait():
+        for f in futures:
+            try:
+                f.result()
+            except Exception:
+                pass
+        GLib.idle_add(lambda: (panel.build(), False)[1])
+    POOL.submit(wait)
+
+
+# One resident panel per user: panel/control (the bar's click) signals it
+# with USR1 to show or hide, and starts it with --show when it is not up.
+with open(PID, "w") as f:
+    f.write(str(os.getpid()))
+provider = Gtk.CssProvider()
+provider.load_from_data(side.BASE_CSS + CSS)
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+prefetch()
+panel = Control()
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, panel.toggle)
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda *_: (Gtk.main_quit(), False)[1])
+if "--show" in sys.argv:
+    panel.toggle()
+Gtk.main()
+POOL.shutdown(wait=False)
+try:
+    os.remove(PID)
+except FileNotFoundError:
+    pass

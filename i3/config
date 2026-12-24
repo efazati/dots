@@ -141,6 +141,8 @@ exec --no-startup-id ~/.config/dunst/notify-log.py
 # glance, top-left the open windows. Found through the i3 link, like
 # dots-doctor: ~/bin may not be linked yet this early in a login.
 exec --no-startup-id sh -c '"$(readlink -f ~/.config/i3)/../bin/hot-corner"'
+# the control centre waits hidden, so the bar's icon shows it at once
+exec --no-startup-id sh -c '"$(readlink -f ~/.config/i3)/../panel/control.py"'
 # Applets
 exec --no-startup-id "nm-applet &"
 exec --no-startup-id "blueman-applet &"

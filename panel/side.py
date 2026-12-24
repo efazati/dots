@@ -100,14 +100,28 @@ def icon_button(icon, tip, kind=Gtk.Button):
 class SidePanel(Gtk.Window):
     """Full height down one edge of the monitor the pointer is on."""
 
-    def __init__(self, side, width, corner=None, full=True):
+    def __init__(self, side, width, corner=None, full=True, away=True):
         """full: down the whole edge; otherwise as tall as what is in it,
-        from the top (the control centre)."""
+        from the top (the control centre). away: close when the pointer
+        goes away; without it only a click outside or Escape closes it."""
         super().__init__(type=Gtk.WindowType.POPUP)
-        self.corner, self.in_corner, self.full = corner, 0, full
+        self.corner, self.in_corner, self.full, self.away = corner, 0, full, away
+        self.side, self.width = side, width
         self.get_style_context().add_class(side)
         if not full:
             self.get_style_context().add_class("drop")
+        self.place()
+        self.watch()
+        self.connect("key-press-event", self.on_key)
+        self.connect("button-press-event", self.on_click)
+        self.connect("map-event", self.grab)
+
+    def watch(self):
+        GLib.timeout_add(100, self.watch_pointer)
+
+    def place(self):
+        """On the monitor the pointer is on, again each time it shows."""
+        side, width, full = self.side, self.width, self.full
         disp = Gdk.Display.get_default()
         _, px, py = disp.get_default_seat().get_pointer().get_position()[0:3]
         geo = disp.get_monitor_at_point(px, py).get_geometry()
@@ -118,10 +132,6 @@ class SidePanel(Gtk.Window):
         # corner below both count as near. A drop-down ends where it does.
         self.area = (x, geo.y, x + width, geo.y + geo.height)
         self.top = geo.y + TOP
-        GLib.timeout_add(100, self.watch_pointer)
-        self.connect("key-press-event", self.on_key)
-        self.connect("button-press-event", self.on_click)
-        self.connect("map-event", self.grab)
 
     def on_key(self, _w, e):
         if e.keyval == Gdk.KEY_Escape:
@@ -139,6 +149,8 @@ class SidePanel(Gtk.Window):
         return False
 
     def watch_pointer(self):
+        if not self.get_visible():
+            return False  # a resident panel, hidden: watched again when shown
         disp = Gdk.Display.get_default()
         _, px, py = disp.get_default_seat().get_pointer().get_position()[0:3]
         g = disp.get_monitor_at_point(px, py).get_geometry()
@@ -156,6 +168,8 @@ class SidePanel(Gtk.Window):
                 return False
             return True
         self.in_corner = 0
+        if not self.away:
+            return True
         x0, y0, x1, y1 = self.area
         if not self.full:
             y1 = self.top + self.get_size()[1]
