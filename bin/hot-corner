@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Hot corners: push the pointer into a corner of any monitor and
+  bottom-right  the notifications sidebar (dunst/notify-panel.py)
+  bottom-left   glance, Deputy's page (bin/glance 1); again to put it away
+  top-left      the open windows (rofi), a click goes to one
+
+A 2x2 input-only window sits in each corner and waits for the pointer to
+enter it, so nothing polls the pointer while it is elsewhere. The pointer
+must still be there 150 ms later: passing through on the way to a bar's
+edge should not open anything. Going in again means leaving first, so one
+push is one toggle.
+
+Every few seconds the windows are raised again (polybar's bars are docks
+and come back on top after a restart) and rebuilt if the monitors changed.
+One instance, by lock. Moved here from dunst/ on 24 Dec 2026, when it got
+more corners than the notifications one.
+"""
+import fcntl, os, select, subprocess, sys, time
+from Xlib import X, display
+
+DOTS = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+PANEL_PID = os.path.expanduser("~/.cache/notify-panel.pid")
+SIZE = 2
+DWELL = 0.15
+
+lock = open(os.path.expanduser("~/.cache/hot-corner.lock"), "w")
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except OSError:
+    sys.exit(0)
+
+
+def run(*cmd):
+    subprocess.Popen(list(cmd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def panel_open():
+    try:
+        pid = int(open(PANEL_PID).read())
+        return b"notify-panel" in open(f"/proc/{pid}/cmdline", "rb").read()
+    except (FileNotFoundError, ValueError, ProcessLookupError, PermissionError):
+        return False
+
+
+def notifications():
+    # The panel goes by itself when the pointer leaves it; a push into the
+    # corner while it is up is the pointer coming back, not a close.
+    if not panel_open():
+        run(os.path.join(DOTS, "dunst/notify-panel.py"), "--corner")
+
+
+def glance():
+    run(os.path.join(DOTS, "bin/glance"), "1")
+
+
+def windows():
+    if subprocess.run(["pgrep", "-x", "rofi"], capture_output=True).returncode == 0:
+        subprocess.run(["pkill", "-x", "rofi"])
+        return
+    # In the corner it came from, under the top bar; one click goes to the
+    # window (rofi's default wants a double click).
+    run("rofi", "-show", "window", "-me-select-entry", "", "-me-accept-entry", "MousePrimary",
+        "-theme-str", "window { location: north west; anchor: north west;"
+        " x-offset: 8px; y-offset: 44px; width: 520px; }")
+
+
+# corner -> (where in a monitor of x, y, w, h, what it does)
+CORNERS = {
+    "br": (lambda x, y, w, h: (x + w - SIZE, y + h - SIZE), notifications),
+    "bl": (lambda x, y, w, h: (x, y + h - SIZE), glance),
+    "tl": (lambda x, y, w, h: (x, y), windows),
+}
+
+d = display.Display()
+root = d.screen().root
+
+
+def monitors():
+    # by CRTC: Ubuntu 22.04's python-xlib (0.29) has no get_monitors
+    res = root.xrandr_get_screen_resources()
+    out = set()
+    for c in res.crtcs:
+        i = d.xrandr_get_crtc_info(c, res.config_timestamp)
+        if i.mode and i.width:
+            out.add((i.x, i.y, i.width, i.height))
+    return sorted(out)
+
+
+def build(mons):
+    wins = []
+    for m in mons:
+        for name, (at, act) in CORNERS.items():
+            cx, cy = at(*m)
+            win = root.create_window(cx, cy, SIZE, SIZE, 0, 0, X.InputOnly,
+                                     X.CopyFromParent, override_redirect=True,
+                                     event_mask=X.EnterWindowMask)
+            win.map()
+            wins.append((win, cx, cy, act))
+    d.flush()
+    return wins
+
+
+mons = monitors()
+wins = build(mons)
+last = 0.0
+while True:
+    if not d.pending_events():
+        select.select([d.fileno()], [], [], 3)
+    while d.pending_events():
+        e = d.next_event()
+        if e.type != X.EnterNotify or time.time() - last < 0.6:
+            continue
+        hit = next((w for w in wins if w[0].id == e.window.id), None)
+        if not hit:
+            continue
+        time.sleep(DWELL)
+        p = root.query_pointer()
+        _, cx, cy, act = hit
+        if cx - 2 <= p.root_x < cx + SIZE + 2 and cy - 2 <= p.root_y < cy + SIZE + 2:
+            act()
+            last = time.time()
+    now = monitors()
+    if now != mons:
+        for w in wins:
+            w[0].destroy()
+        mons, wins = now, build(now)
+    for w in wins:
+        w[0].configure(stack_mode=X.Above)
+    d.flush()

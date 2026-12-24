@@ -137,8 +137,12 @@ floating_modifier $mod
 exec --no-startup-id "dunst"
 # keeps every notification, muted ones too, for the sidebar behind the bell
 exec --no-startup-id ~/.config/dunst/notify-log.py
-# bottom-right corner of any monitor opens that sidebar too
-exec --no-startup-id ~/.config/dunst/hot-corner.py
+# hot corners (bin/hot-corner): bottom-right that sidebar, bottom-left
+# glance, top-left the open windows. Found through the i3 link, like
+# dots-doctor: ~/bin may not be linked yet this early in a login.
+exec --no-startup-id sh -c '"$(readlink -f ~/.config/i3)/../bin/hot-corner"'
+# glance goes away when focus or the workspace moves on (glance/watch.py)
+exec --no-startup-id sh -c '"$(readlink -f ~/.config/i3)/../glance/watch.py"'
 # Applets
 exec --no-startup-id "nm-applet &"
 exec --no-startup-id "blueman-applet &"

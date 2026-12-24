@@ -26,10 +26,11 @@ set -u
 # covers the bar, so the size is read off i3 each time the window is shown;
 # it follows whichever monitor the workspace is on.
 #
-# Less a margin of 4% all round (his ask, 23 Dec 2026): filled edge to edge it
-# looked like one more window of the workspace, and nothing said it was over
-# the others. With the margin the windows under it show round its edge, and
-# picom's focus glow, which went off the screen, is drawn round it.
+# Less 10 px all round: filled edge to edge, picom's blue focus glow (7 px,
+# picom.conf) went off the screen and nothing said it was over the others.
+# From 23 Dec the margin was 4% of the screen; on 24 Dec he wanted it full
+# size again, with the blue edge the other windows have, so the margin is
+# now only what the glow needs.
 fill() {
   # The rect is cut to its monitor: with arch's gaps it starts at x -5 (sent
   # as 4294967291) and is 10 px wider than the screen.
@@ -43,13 +44,16 @@ r = {k: s32(v) for k, v in w["rect"].items()}
 x0, y0 = max(r["x"], o["x"]), max(r["y"], o["y"])
 x1 = min(r["x"] + r["width"], o["x"] + o["width"])
 y1 = min(r["y"] + r["height"], o["y"] + o["height"])
-mx, my = round((x1 - x0) * 0.04), round((y1 - y0) * 0.04)
+mx = my = 10
 x0, y0, x1, y1 = x0 + mx, y0 + my, x1 - mx, y1 - my
 subprocess.run(["i3-msg", "-q", "[class=\"^glance-\" workspace=__focused__] resize set %d px %d px, move position %d px %d px"
                 % (x1 - x0, y1 - y0, x0, y0)])'
 }
 if [ "${1:-}" = fill ]; then fill; exit; fi
 DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+# hides glance when focus or the workspace moves on (glance/watch.py); one
+# instance, so starting it on every call costs nothing
+setsid "$DOTS/glance/watch.py" >/dev/null 2>&1 </dev/null &
 list=$HOME/.config/glance/deputies; [ -f "$list" ] || list=$DOTS/glance/deputies
 n=${1:-1}
 key=
