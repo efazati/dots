@@ -30,7 +30,6 @@ CORNERS = {
     "bl": [os.path.join(DOTS, "bin/glance"), "1"],
     "tl": [os.path.join(DOTS, "panel/windows.py")],
     "br": [os.path.join(DOTS, "dunst/notify-panel.py"), "--corner"],
-    "tr": [os.path.join(DOTS, "panel/control.py")],
 }
 
 # One palette with polybar and dunst

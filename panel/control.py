@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The control centre: the top-right hot corner's panel (bin/hot-corner),
-his pick of 24 Dec 2026.
+"""The control centre: the sliders icon at the right end of the top bar
+(polybar's module/control), his pick of 24 Dec 2026. It was on the
+top-right hot corner first; he wanted it on the icon, where power was.
 
   clock and battery
   tiles: Wi-Fi, Bluetooth, VPN, do not disturb, caffeine, microphone; a
-    click switches, a right click opens the details (Wi-Fi networks here,
-    Bluetooth's manager, the VPN menu)
+    click opens the app for it, the switch turns it on or off, a right
+    click on Wi-Fi lists the networks here
   volume with the output device, the microphone, the screen's brightness
   keyboard layout, screen layout, power profile
   what Spotify (or another player) plays
@@ -33,33 +34,43 @@ CSS = b"""
 .batt.low { color: #EF6B73; }
 .batt-sub { color: #8B93A1; font-size: 8pt; }
 
-.tile { background: #1C1F26; border: 1px solid #2E333D; border-radius: 12px; padding: 8px 10px;
-        box-shadow: none; text-shadow: none; }
-.tile:hover { background: #232833; }
-.tile.on { background-image: linear-gradient(150deg, #2a4670, #22324a); border-color: #3d5f92; }
-.tile.on:hover { background-image: linear-gradient(150deg, #305080, #283a56); }
+.tile { background: #1C1F26; border: 1px solid #2E333D; border-radius: 14px; }
+.tile.on { background-image: linear-gradient(150deg, #243a5c, #1e2a3f); border-color: #35527d; }
+.tile-body { background: none; border: none; box-shadow: none; text-shadow: none; padding: 9px 4px 9px 10px;
+             border-radius: 14px; }
+.tile-body:hover { background: rgba(255,255,255,0.04); }
+.tile-ic { background: #2A2F3A; border-radius: 15px; min-width: 30px; min-height: 30px; }
+.tile-ic image { color: #B8BFCC; }
+.tile.on .tile-ic { background: #6CB6FF; }
+.tile.on .tile-ic image { color: #0E1420; }
 .tile-name { color: #E6E9EF; font-weight: bold; font-size: 9pt; }
 .tile-sub { color: #8B93A1; font-size: 8pt; }
-.tile.on .tile-sub { color: #B9D3F5; }
-.tile image { color: #B8BFCC; }
-.tile.on image { color: #E6F0FF; }
+.tile.on .tile-sub { color: #A9C6EE; }
+switch { background: #2E333D; border: none; border-radius: 11px; min-width: 34px; min-height: 18px; box-shadow: none; }
+switch:checked { background: #6CB6FF; }
+switch slider { background: #E6E9EF; border: none; border-radius: 9px; min-width: 16px; min-height: 16px;
+                margin: 1px; box-shadow: none; }
+switch image { color: transparent; }
 
-.box { background: #1A1D24; border: 1px solid #262B35; border-radius: 12px; padding: 8px 12px; }
+.box { background: #1A1D24; border: 1px solid #262B35; border-radius: 14px; padding: 10px 12px; }
 .row-name { color: #8B93A1; font-size: 8pt; font-weight: bold; letter-spacing: 1px; }
 scale trough { min-height: 6px; background: #2E333D; border-radius: 3px; border: none; }
-scale highlight { background: #6CB6FF; border-radius: 3px; }
-scale slider { min-width: 16px; min-height: 16px; background: #E6E9EF; border-radius: 8px; border: none;
-               box-shadow: none; margin: -6px 0; }
+scale highlight { background-image: linear-gradient(90deg, #4f8fd6, #6CB6FF); border-radius: 3px; }
+scale slider { min-width: 16px; min-height: 16px; background: #F2F4F8; border-radius: 8px; border: none;
+               box-shadow: 0 1px 3px rgba(0,0,0,0.5); margin: -6px 0; }
 .pct { color: #B8BFCC; font-size: 9pt; font-feature-settings: "tnum"; min-width: 34px; }
 .ic { background: none; border: none; box-shadow: none; padding: 2px; color: #B8BFCC; }
 .ic:hover { color: #E6E9EF; }
 .ic.muted { color: #EF6B73; }
 
-.seg { background: #1C1F26; border: 1px solid #2E333D; border-radius: 8px; padding: 3px 8px;
-       color: #B8BFCC; font-size: 9pt; box-shadow: none; text-shadow: none; }
-.seg:hover { background: #262A33; }
-.seg.on { background: #6CB6FF; color: #0E1420; border-color: #6CB6FF; font-weight: bold; }
-.seg:disabled { color: #4a5160; }
+.pill { background: #111318; border: 1px solid #262B35; border-radius: 10px; padding: 3px; }
+.pseg { background: none; border: none; border-radius: 7px; padding: 4px 6px; color: #8B93A1; font-size: 9pt;
+        box-shadow: none; text-shadow: none; }
+.pseg:hover { color: #E6E9EF; background: #1C1F26; }
+.pseg.on { background-image: linear-gradient(160deg, #6CB6FF, #4f8fd6); color: #0E1420; font-weight: bold;
+           box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+.pseg.on image { color: #0E1420; }
+.pseg:disabled { color: #3c424e; }
 
 .net { background: none; border: none; box-shadow: none; padding: 4px 6px; border-radius: 8px; }
 .net:hover { background: #262A33; }
@@ -69,12 +80,23 @@ scale slider { min-width: 16px; min-height: 16px; background: #E6E9EF; border-ra
 .np-title { color: #E6E9EF; font-weight: bold; }
 .np-artist { color: #8B93A1; font-size: 9pt; }
 
-.pw { background: #1C1F26; border: 1px solid #2E333D; border-radius: 10px; padding: 8px 0 6px 0;
-      box-shadow: none; text-shadow: none; }
-.pw:hover { background: #262A33; }
+.pw-row { margin-top: 2px; }
+.pw { background: none; border: none; box-shadow: none; text-shadow: none; padding: 2px 0; }
+.pw-disc { border-radius: 21px; min-width: 42px; min-height: 42px; background: #1C1F26; border: 1px solid #2E333D; }
 .pw-name { color: #8B93A1; font-size: 7pt; }
-.pw.ask { background: #4a1f25; border-color: #EF6B73; }
-.pw.ask .pw-name { color: #F4E6E8; }
+.pw-lock .pw-disc image { color: #6CB6FF; }
+.pw-sleep .pw-disc image { color: #C792EA; }
+.pw-out .pw-disc image { color: #F5A65B; }
+.pw-boot .pw-disc image { color: #F0C674; }
+.pw-off .pw-disc image { color: #EF6B73; }
+.pw-lock:hover .pw-disc { background: #1d2a3d; border-color: #6CB6FF; }
+.pw-sleep:hover .pw-disc { background: #2a2236; border-color: #C792EA; }
+.pw-out:hover .pw-disc { background: #33281c; border-color: #F5A65B; }
+.pw-boot:hover .pw-disc { background: #322d1c; border-color: #F0C674; }
+.pw-off:hover .pw-disc { background: #3a1f24; border-color: #EF6B73; }
+.pw.ask .pw-disc { background: #EF6B73; border-color: #EF6B73; }
+.pw.ask .pw-disc image { color: #1C1F26; }
+.pw.ask .pw-name { color: #EF6B73; font-weight: bold; }
 """
 
 
@@ -274,10 +296,18 @@ def icon(name, size=16):
 
 class Control(side.SidePanel):
     def __init__(self):
-        super().__init__("right", WIDTH, corner="tr", full=False)
+        super().__init__("right", WIDTH, full=False)
         self.col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.col.get_style_context().add_class("cc")
-        self.add(self.col)
+        # A popup takes its content's natural width, which the long names
+        # (Arctis Nova 7 Gen 2) pushed past the screen's edge. A scrolled
+        # window that passes up only the height holds it to WIDTH; the
+        # labels ellipsize instead.
+        hold = Gtk.ScrolledWindow()
+        hold.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.NEVER)
+        hold.set_propagate_natural_height(True)
+        hold.add(self.col)
+        self.add(hold)
         self.col.pack_start(self.header(), False, False, 0)
         self.col.pack_start(self.tiles(), False, False, 0)
         self.netbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -325,22 +355,43 @@ class Control(side.SidePanel):
 
     # -- tiles
 
-    def tile(self, ic, name, sub, on, click, right=None):
-        b = Gtk.Button()
-        b.get_style_context().add_class("tile")
+    def tile(self, ic, name, sub, on, open_app, switch=None, right=None):
+        """A click on the tile opens what it is about (his ask, 24 Dec
+        2026: Wi-Fi the network editor, Bluetooth its manager); the switch
+        on its right turns it on or off. A tile with nothing to open
+        switches on a click too."""
+        box = Gtk.Box(spacing=0)
+        ctx = box.get_style_context()
+        ctx.add_class("tile")
         if on:
-            b.get_style_context().add_class("on")
-        box = Gtk.Box(spacing=8)
-        box.pack_start(icon(ic, 18), False, False, 0)
+            ctx.add_class("on")
+        b = Gtk.Button()
+        b.get_style_context().add_class("tile-body")
+        inner = Gtk.Box(spacing=9)
+        badge = Gtk.Box()
+        badge.get_style_context().add_class("tile-ic")
+        badge.pack_start(icon(ic, 16), True, True, 0)
+        badge.set_valign(Gtk.Align.CENTER)
+        inner.pack_start(badge, False, False, 0)
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        col.set_valign(Gtk.Align.CENTER)
         col.pack_start(label(name, "tile-name", wrap=False), False, False, 0)
         col.pack_start(label(sub, "tile-sub", wrap=False), False, False, 0)
-        box.pack_start(col, True, True, 0)
-        b.add(box)
-        b.connect("clicked", lambda *_: click())
+        inner.pack_start(col, True, True, 0)
+        b.add(inner)
+        b.connect("clicked", lambda *_: open_app())
         if right:
             b.connect("button-press-event", lambda _b, e: e.button == 3 and (right(), True)[1])
-        return b
+        box.pack_start(b, True, True, 0)
+        if switch:
+            sw = Gtk.Switch()
+            sw.set_active(on)
+            sw.set_valign(Gtk.Align.CENTER)
+            sw.set_margin_end(10)
+            # later, not here: switching rebuilds the tiles, this one too
+            sw.connect("state-set", lambda *_: (GLib.idle_add(lambda: (switch(), False)[1]), True)[1])
+            box.pack_end(sw, False, False, 0)
+        return box
 
     def tiles(self):
         self.grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
@@ -356,29 +407,32 @@ class Control(side.SidePanel):
         dnd = first(sh, "dunstctl", "is-paused") == "true"
         caf = first(caffeine)
         _, micmuted = first(volume, "source")
+        vpnmenu = lambda: self.leave(os.path.join(DOTS, "polybar/scripts/vpn.sh"), "--menu")
+        dnd_flip = lambda: self.run_then("dunstctl", "set-paused", "toggle")
+        caf_flip = lambda: self.run_then("xset", "+dpms") if caf else self.run_then("xset", "-dpms")
+        mic_flip = lambda: self.run_then("pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle")
         tiles = [
             self.tile("network-wireless-signal-excellent-symbolic" if won else "network-wireless-offline-symbolic",
                       "Wi-Fi", ssid or ("On" if won else "Off"), won,
+                      lambda: self.leave("nm-connection-editor"),
                       lambda: self.run_then("nmcli", "radio", "wifi", "off" if won else "on"), self.show_wifi),
             self.tile("bluetooth-active-symbolic" if bon else "bluetooth-disabled-symbolic", "Bluetooth",
                       ", ".join(devs) or ("On" if bon else "Off"), bon,
-                      lambda: self.run_then("bluetoothctl", "power", "off" if bon else "on"),
-                      lambda: self.leave("blueman-manager")),
-            self.tile("network-vpn-symbolic", "VPN", " · ".join(up) or "Off", bool(up),
-                      lambda: self.leave(os.path.join(DOTS, "polybar/scripts/vpn.sh"), "--menu"),
-                      lambda: self.leave(os.path.join(DOTS, "polybar/scripts/vpn.sh"), "--menu")),
-            self.tile("notifications-disabled-symbolic", "Do not disturb", "Held back" if dnd else "Off", dnd,
-                      lambda: self.run_then("dunstctl", "set-paused", "toggle")),
+                      lambda: self.leave("blueman-manager"),
+                      lambda: self.run_then("bluetoothctl", "power", "off" if bon else "on")),
+            self.tile("network-vpn-symbolic", "VPN", " · ".join(up) or "Off", bool(up), vpnmenu),
+            # the notifications themselves are behind do not disturb
+            self.tile("notifications-disabled-symbolic", "Silent", "Notifications held" if dnd else "Notifications on", dnd,
+                      lambda: self.leave(os.path.join(DOTS, "dunst/notify-panel.py")), dnd_flip),
             # caffeine: no blanking or sleep while it is on (xss-lock locks
             # on the screen saver, so this keeps the lock off too)
-            self.tile("night-light-symbolic", "Caffeine", "Screen stays on" if caf else "Off", caf,
-                      lambda: self.run_then("xset", "+dpms") if caf else self.run_then("xset", "-dpms")),
+            self.tile("night-light-symbolic", "Caffeine", "Screen stays on" if caf else "Off", caf, caf_flip, caf_flip),
             self.tile("microphone-sensitivity-muted-symbolic" if micmuted else "audio-input-microphone-symbolic",
                       "Microphone", "Muted" if micmuted else "Live", not micmuted,
-                      lambda: self.run_then("pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle")),
+                      lambda: self.leave("pavucontrol", "-t", "4"), mic_flip),
         ]
-        for i, t in enumerate(tiles):
-            self.grid.attach(t, i % 2, i // 2, 1, 1)
+        for k, t in enumerate(tiles):
+            self.grid.attach(t, k % 2, k // 2, 1, 1)
         self.grid.show_all()
 
     def run_then(self, *cmd):
@@ -463,18 +517,21 @@ class Control(side.SidePanel):
                                              lambda v: bg("pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{v}%"), vm,
                                              lambda: self.run_then("pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle")),
                                  False, False, 0)
-        out = Gtk.Box(spacing=6)
-        out.set_margin_start(30)
+        outs = []
         for name, desc, cur in first(sinks):
             short = re.sub(r"(?i)\b(analog stereo|digital stereo.*|controller)\b", "", desc).strip(" -")
-            short = "Speakers" if "pci" in name else short
-            b = Gtk.Button(label=short)
-            b.get_style_context().add_class("seg")
-            if cur:
-                b.get_style_context().add_class("on")
-            b.get_child().set_ellipsize(Pango.EllipsizeMode.END)
-            b.connect("clicked", lambda *_, n=name: self.set_sink(n))
-            out.pack_start(b, True, True, 0)
+            outs.append((name, "Speakers" if "pci" in name else short,
+                         "audio-speakers-symbolic" if "pci" in name else "audio-headphones-symbolic", cur))
+        out = Gtk.Box(spacing=6)
+        out.set_margin_start(30)
+        out.pack_start(self.pill([(n, t, ic) for n, t, ic, _ in outs], next((n for n, *_r, c in outs if c), None),
+                                 self.set_sink), True, True, 0)
+        gear = Gtk.Button()
+        gear.get_style_context().add_class("ic")
+        gear.add(icon("emblem-system-symbolic", 14))
+        gear.set_tooltip_text("Sound settings")
+        gear.connect("clicked", lambda *_: self.leave("pavucontrol", "-t", "3"))
+        out.pack_end(gear, False, False, 0)
         self.soundbox.pack_start(out, False, False, 0)
         self.soundbox.pack_start(self.slider("microphone-sensitivity-muted-symbolic" if mm else "audio-input-microphone-symbolic",
                                              mic, lambda v: bg("pactl", "set-source-volume", "@DEFAULT_SOURCE@", f"{v}%"), mm,
@@ -494,41 +551,66 @@ class Control(side.SidePanel):
 
     # -- keyboard, screens, power profile
 
-    def segs(self, title, items, cur, pick, enabled=True):
-        row = Gtk.Box(spacing=6)
-        n = label(title, "row-name", wrap=False)
-        n.set_size_request(78, -1)
-        row.pack_start(n, False, False, 0)
-        for key, text in items:
-            b = Gtk.Button(label=text)
-            b.get_style_context().add_class("seg")
+    def pill(self, items, cur, pick, enabled=True):
+        """A segmented control: one rounded track, the chosen part lit."""
+        track = Gtk.Box(spacing=2, homogeneous=True)
+        track.get_style_context().add_class("pill")
+        for item in items:
+            key, text = item[0], item[1]
+            ic = item[2] if len(item) > 2 else None
+            b = Gtk.Button()
+            b.get_style_context().add_class("pseg")
             if key == cur:
                 b.get_style_context().add_class("on")
+            inner = Gtk.Box(spacing=5)
+            inner.set_halign(Gtk.Align.CENTER)
+            if ic:
+                inner.pack_start(icon(ic, 13), False, False, 0)
+            t = Gtk.Label(label=text)
+            t.set_ellipsize(Pango.EllipsizeMode.END)
+            inner.pack_start(t, False, False, 0)
+            b.add(inner)
             b.set_sensitive(enabled)
             b.connect("clicked", lambda *_, k=key: pick(k))
-            row.pack_start(b, True, True, 0)
+            track.pack_start(b, True, True, 0)
+        return track
+
+    def segs(self, title, ic, items, cur, pick, enabled=True):
+        # the name above, so the pill has the whole width: beside it,
+        # "Balanced" lost its end
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        head = Gtk.Box(spacing=6)
+        head.pack_start(icon(ic, 13), False, False, 0)
+        head.pack_start(label(title, "row-name", wrap=False), True, True, 0)
+        row.pack_start(head, False, False, 0)
+        row.pack_start(self.pill(items, cur, pick, enabled), True, True, 0)
         return row
 
     def settings(self):
-        self.setbox = boxed(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6))
+        self.setbox = boxed(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10))
         self.fill_settings()
         return self.setbox
 
     def fill_settings(self):
         for c in self.setbox.get_children():
             c.destroy()
+        names = {"us": "English", "gb": "English", "ir": "فارسی", "de": "Deutsch", "fr": "Français"}
         lays = first(layouts)
-        self.setbox.pack_start(self.segs("KEYBOARD", [(i, l.upper()) for i, l in enumerate(lays)], kb_group(),
+        self.setbox.pack_start(self.segs("KEYBOARD", "input-keyboard-symbolic",
+                                         [(i, names.get(l, l.upper())) for i, l in enumerate(lays)], kb_group(),
                                          lambda g: (kb_set(g), self.fill_settings())), False, False, 0)
         ext = first(screens)
-        self.setbox.pack_start(self.segs("SCREEN", [("laptop", "Laptop"), ("external", "External"),
-                                                    ("right", "Extend"), ("mirror", "Mirror")],
+        self.setbox.pack_start(self.segs("SCREEN", "video-display-symbolic",
+                                         [("laptop", "Laptop"), ("external", "Monitor"),
+                                          ("right", "Extend"), ("mirror", "Mirror")],
                                          None, lambda k: self.leave(os.path.join(DOTS, "bin/screen-layout"), k),
                                          enabled=bool(ext)), False, False, 0)
         prof = first(profile)
         if prof:
-            self.setbox.pack_start(self.segs("POWER", [("battery", "Battery"), ("balanced", "Balanced"),
-                                                       ("performance", "Perform.")], prof,
+            self.setbox.pack_start(self.segs("POWER MODE", "power-profile-balanced-symbolic",
+                                             [("battery", "Saver", "power-profile-power-saver-symbolic"),
+                                              ("balanced", "Balanced", "power-profile-balanced-symbolic"),
+                                              ("performance", "Fast", "power-profile-performance-symbolic")], prof,
                                              lambda k: (sh("system76-power", "profile", k, timeout=8),
                                                         self.fill_settings())), False, False, 0)
         self.setbox.show_all()
@@ -574,29 +656,35 @@ class Control(side.SidePanel):
     # -- power
 
     def power(self):
-        row = Gtk.Box(spacing=6, homogeneous=True)
-        items = [("system-lock-screen-symbolic", "Lock", [os.path.expanduser("~/bin/lock")], False),
-                 ("media-playback-pause-symbolic", "Suspend", ["systemctl", "suspend"], False),
-                 ("system-log-out-symbolic", "Log out", ["i3-msg", "exit"], True),
-                 ("system-reboot-symbolic", "Restart", ["systemctl", "reboot"], True),
-                 ("system-shutdown-symbolic", "Shut down", ["systemctl", "poweroff"], True)]
-        for ic, name, cmd, ask in items:
+        row = Gtk.Box(spacing=4, homogeneous=True)
+        row.get_style_context().add_class("pw-row")
+        items = [("lock", "system-lock-screen-symbolic", "Lock", [os.path.expanduser("~/bin/lock")], False),
+                 ("sleep", "weather-clear-night-symbolic", "Suspend", ["systemctl", "suspend"], False),
+                 ("out", "system-log-out-symbolic", "Log out", ["i3-msg", "exit"], True),
+                 ("boot", "system-reboot-symbolic", "Restart", ["systemctl", "reboot"], True),
+                 ("off", "system-shutdown-symbolic", "Shut down", ["systemctl", "poweroff"], True)]
+        for kind, ic, name, cmd, ask in items:
             b = Gtk.Button()
             b.get_style_context().add_class("pw")
-            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-            col.pack_start(icon(ic, 18), False, False, 0)
+            b.get_style_context().add_class("pw-" + kind)
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            disc = Gtk.Box()
+            disc.get_style_context().add_class("pw-disc")
+            disc.set_halign(Gtk.Align.CENTER)
+            disc.pack_start(icon(ic, 18), True, True, 0)
+            col.pack_start(disc, False, False, 0)
             n = label(name, "pw-name", wrap=False)
             n.set_xalign(0.5)
             col.pack_start(n, False, False, 0)
             b.add(col)
 
             def go(btn, cmd=cmd, ask=ask, n=n, name=name):
-                # the ones that end the session ask once more: the button
+                # the ones that end the session ask once more: the disc
                 # turns red, a second click does it
                 ctx = btn.get_style_context()
                 if ask and not ctx.has_class("ask"):
                     ctx.add_class("ask")
-                    n.set_text("Sure?")
+                    n.set_text("Again?")
                     GLib.timeout_add_seconds(3, lambda: (ctx.remove_class("ask"), n.set_text(name), False)[2])
                     return
                 self.leave(*cmd)
