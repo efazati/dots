@@ -56,8 +56,8 @@ def build(mons):
 
 def panel_open():
     try:
-        os.kill(int(open(PID).read()), 0)
-        return True
+        pid = int(open(PID).read())
+        return b"notify-panel" in open(f"/proc/{pid}/cmdline", "rb").read()
     except (FileNotFoundError, ValueError, ProcessLookupError, PermissionError):
         return False
 

@@ -3,8 +3,8 @@
 
 Lists what notify-log.py kept, newest first, down the right edge of the
 monitor the pointer is on. Closes on a second click of the bell, a click
-anywhere outside it, or Escape; opened from the hot corner, also when
-the pointer goes more than AWAY px from it.
+anywhere outside it, Escape, or the pointer going more than AWAY px
+from it.
 
 It is a popup that grabs the pointer, the way a menu does, rather than an
 i3 window that closes on focus-out: i3 focuses whatever the mouse passes
@@ -29,12 +29,16 @@ FEW = 10     # shown until the list icon asks for all
 WIDTH = 400
 TOP = 44     # under the top bar (24pt + its 4pt border)
 BOTTOM = 44  # above the bottom bar
-AWAY = 120   # opened from the hot corner: this far from the panel and it goes
+AWAY = 120   # this far from the panel and it goes
 
 # A second run closes the open panel.
+# Only if that pid is still a panel: one that died without removing the
+# file leaves a number the system may since have given to anything else.
 try:
-    os.kill(int(open(PID).read()), signal.SIGTERM)
-    sys.exit(0)
+    pid = int(open(PID).read())
+    if b"notify-panel" in open(f"/proc/{pid}/cmdline", "rb").read():
+        os.kill(pid, signal.SIGTERM)
+        sys.exit(0)
 except (FileNotFoundError, ValueError, ProcessLookupError, PermissionError):
     pass
 open(PID, "w").write(str(os.getpid()))
@@ -134,13 +138,13 @@ class Panel(Gtk.Window):
         geo = disp.get_monitor_at_point(px, py).get_geometry()
         self.move(geo.x + geo.width - WIDTH, geo.y + TOP)
         self.set_size_request(WIDTH, geo.height - TOP - BOTTOM)
-        # Opened by the corner, it leaves the way it came: by the pointer
-        # going away. Down to the screen's bottom, so the corner itself
-        # (below the panel, under the bottom bar) counts as near.
-        if "--corner" in sys.argv:
-            self.area = (geo.x + geo.width - WIDTH, geo.y + TOP,
-                         geo.x + geo.width, geo.y + geo.height)
-            GLib.timeout_add(100, self.watch_pointer)
+        # It goes when the pointer goes away, from the bell as from the
+        # corner (his ask: one way out, then the corner brings it back).
+        # The area runs from the screen's top to its bottom, so the bell
+        # above it and the corner below it both count as near.
+        self.area = (geo.x + geo.width - WIDTH, geo.y,
+                     geo.x + geo.width, geo.y + geo.height)
+        GLib.timeout_add(100, self.watch_pointer)
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         head = Gtk.Box(spacing=8)
