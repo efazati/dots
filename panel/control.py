@@ -102,6 +102,10 @@ scale slider { min-width: 16px; min-height: 16px; background: #F2F4F8; border-ra
 
 .np-title { color: #E6E9EF; font-weight: bold; }
 .np-artist { color: #8B93A1; font-size: 9pt; }
+.np-where { color: #6CB6FF; font-size: 8pt; }
+.np-where.away { color: #F5A65B; }
+.np-body { background: none; border: none; box-shadow: none; padding: 0; text-shadow: none; }
+.np-body:hover .np-title { color: #6CB6FF; }
 
 .pw-row { margin-top: 2px; }
 .pw { background: none; border: none; box-shadow: none; text-shadow: none; padding: 2px 0; }
@@ -302,6 +306,40 @@ PRE = {}
 def first(fn, *a):
     f = PRE.pop((fn, a), None)
     return f.result() if f else fn(*a)
+
+
+def output_of(player_name):
+    """The output a player's sound goes to on this computer, by name, or None
+    when it has no stream here."""
+    app = player_name.split(".")[0].lower()
+    sink = None
+    cur = {}
+    for l in sh("pactl", "list", "sink-inputs").splitlines() + ["Sink Input #end"]:
+        l = l.strip()
+        if l.startswith("Sink Input #"):
+            if cur.get("sink") and app in (cur.get("app", "") + " " + cur.get("bin", "")).lower():
+                sink = cur["sink"]
+                break
+            cur = {}
+        elif l.startswith("Sink:"):
+            cur["sink"] = l.split(":", 1)[1].strip()
+        elif l.startswith("application.name ="):
+            cur["app"] = l.split("=", 1)[1].strip().strip('"')
+        elif l.startswith("application.process.binary ="):
+            cur["bin"] = l.split("=", 1)[1].strip().strip('"')
+    if not sink:
+        return None
+    desc = num = None
+    for l in sh("pactl", "list", "sinks").splitlines():
+        l = l.strip()
+        if l.startswith("Sink #"):
+            num = l[6:]
+        elif l.startswith("Description:") and num == sink:
+            desc = l[12:].strip()
+            break
+    if not desc:
+        return "this computer"
+    return "Speakers" if "Built-in" in desc else re.sub(r"(?i)\s*analog stereo$", "", desc)
 
 
 # ------------------------------------------------------------------ the panel
@@ -708,9 +746,19 @@ class Control(side.SidePanel):
         col.set_valign(Gtk.Align.CENTER)
         self.np_title = label("", "np-title", wrap=False)
         self.np_artist = label("", "np-artist", wrap=False)
+        self.np_where = label("", "np-where", wrap=False)
         col.pack_start(self.np_title, False, False, 0)
         col.pack_start(self.np_artist, False, False, 0)
-        box.pack_start(col, True, True, 0)
+        col.pack_start(self.np_where, False, False, 0)
+        # a click on the song brings up the player, where Spotify's own
+        # device list is, for music playing somewhere else
+        body = Gtk.Button()
+        body.get_style_context().add_class("np-body")
+        body.add(col)
+        body.set_tooltip_text("Open the player")
+        body.connect("clicked", lambda *_: self.leave("i3-msg", "-q",
+                     f'[class="(?i)^{re.escape(self.np_name.split(".")[0])}"] focus'))
+        box.pack_start(body, True, True, 0)
 
         def btn(ic, cmd):
             b = Gtk.Button()
@@ -749,6 +797,20 @@ class Control(side.SidePanel):
         st, title, artist = (out.split("\t") + ["", "", ""])[:3]
         self.np_title.set_text(title or "Nothing playing")
         self.np_artist.set_text(artist)
+        where = output_of(self.np_name)
+        ctx = self.np_where.get_style_context()
+        if where:
+            self.np_where.set_text(f"On {where}")
+            ctx.remove_class("away")
+        elif st == "Playing":
+            # Spotify says Playing and nothing here makes a sound: it plays
+            # on another device through Spotify Connect, the desktop app
+            # only its remote (what he met on 24 Dec 2026: Play, no sound)
+            self.np_where.set_text("On another device · Spotify Connect" if self.np_name.startswith("spotify")
+                                   else "Not on this computer's speakers")
+            ctx.add_class("away")
+        else:
+            self.np_where.set_text("")
         self.np_play.set_markup(glyph_markup("media-playback-pause-symbolic" if st == "Playing" else
                                              "media-playback-start-symbolic", 18))
         return not once
