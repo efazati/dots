@@ -756,8 +756,7 @@ class Control(side.SidePanel):
         body.get_style_context().add_class("np-body")
         body.add(col)
         body.set_tooltip_text("Open the player")
-        body.connect("clicked", lambda *_: self.leave("i3-msg", "-q",
-                     f'[class="(?i)^{re.escape(self.np_name.split(".")[0])}"] focus'))
+        body.connect("clicked", lambda *_: self.open_player())
         box.pack_start(body, True, True, 0)
 
         def btn(ic, cmd):
@@ -783,6 +782,29 @@ class Control(side.SidePanel):
         self.np_tick(box, True)
         GLib.timeout_add_seconds(1, self.np_tick, box)
         return box
+
+    def open_player(self):
+        # Spotify waits in the scratchpad here, where focus alone leaves it
+        # hidden: from there it is shown, anywhere else gone to.
+        cls = self.np_name.split(".")[0]
+        crit = f'[class="(?i)^{re.escape(cls)}"]'
+        tree = sh("i3-msg", "-t", "get_tree")
+        hidden = False
+        try:
+            def walk(n, ws=""):
+                if n.get("type") == "workspace":
+                    ws = n.get("name", "")
+                c = (n.get("window_properties") or {}).get("class", "")
+                if c and c.lower().startswith(cls.lower()):
+                    return ws == "__i3_scratch"
+                for k in n.get("nodes", []) + n.get("floating_nodes", []):
+                    r = walk(k, ws)
+                    if r is not None:
+                        return r
+            hidden = bool(walk(__import__("json").loads(tree)))
+        except ValueError:
+            pass
+        self.leave("i3-msg", "-q", f"{crit} {'scratchpad show' if hidden else 'focus'}")
 
     def np_tick(self, box, once=False):
         # stops with the panel hidden or this box replaced by a rebuild
