@@ -32,6 +32,23 @@ PID = os.path.expanduser("~/.cache/control-panel.pid")
 EARLY = []
 signal.signal(signal.SIGUSR1, lambda *_: EARLY.append(1))
 
+# One panel, by lock: a click before the pid file exists starts a second
+# copy (panel/control finds no pid), which hands its click to the one
+# starting and leaves.
+import fcntl, time as _time
+_lock = open(os.path.expanduser("~/.cache/control-panel.lock"), "w")
+try:
+    fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except OSError:
+    if "--show" in sys.argv:
+        for _ in range(50):  # the other writes its pid once it is built
+            try:
+                os.kill(int(open(PID).read()), signal.SIGUSR1)
+                break
+            except (FileNotFoundError, ValueError, ProcessLookupError):
+                _time.sleep(0.1)
+    sys.exit(0)
+
 CSS = b"""
 .cc { padding: 14px 14px 12px 14px; }
 .cc-time { color: #F2F4F8; font-size: 22pt; font-weight: 300; font-feature-settings: "tnum"; }
