@@ -77,7 +77,7 @@ while True:
         hit = any(cx - 2 <= p.root_x < cx + SIZE + 2 and cy - 2 <= p.root_y < cy + SIZE + 2
                   for _, cx, cy in wins)
         if hit and not panel_open():
-            subprocess.Popen([PANEL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            subprocess.Popen([PANEL, "--corner"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
             last = time.time()
     now = monitors()
