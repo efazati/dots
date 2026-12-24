@@ -13,6 +13,16 @@ it (his ask, 24 Dec 2026: one way out, and the corner brings it back).
 Running the same panel again while it is open closes it, for a key.
 """
 import os, signal, subprocess, sys
+
+# The session's bus and runtime dir, if whoever started this left them out.
+# i3-msg exec did (24 Dec 2026): the control centre came up without them, and
+# playerctl, dunstctl and pactl, which find the session by them, did nothing,
+# so Play did not play. They are the same path for every session of a user.
+_run = f"/run/user/{os.getuid()}"
+if os.path.isdir(_run):
+    os.environ.setdefault("XDG_RUNTIME_DIR", _run)
+    if os.path.exists(_run + "/bus"):
+        os.environ.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path={_run}/bus")
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
