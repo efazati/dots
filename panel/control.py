@@ -729,7 +729,10 @@ class Control(side.SidePanel):
         btn("media-skip-backward-symbolic", "previous")
         self.np_play = btn("media-playback-start-symbolic", "play-pause")
         btn("media-skip-forward-symbolic", "next")
-        self.np_tick(box)
+        # once now, before the box is in the panel: the timer's check that
+        # it still is would stop this first look, and a paused song showed
+        # no title until it played
+        self.np_tick(box, True)
         GLib.timeout_add_seconds(1, self.np_tick, box)
         return box
 
