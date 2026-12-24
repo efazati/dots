@@ -544,7 +544,7 @@ class Control(side.SidePanel):
             self.tile("night-light-symbolic", "Caffeine", "Screen stays on" if caf else "Off", caf, caf_flip, caf_flip),
             self.tile("microphone-sensitivity-muted-symbolic" if micmuted else "audio-input-microphone-symbolic",
                       "Microphone", "Muted" if micmuted else "Live", not micmuted,
-                      lambda: self.leave("pavucontrol", "-t", "4"), mic_flip),
+                      lambda: self.pavucontrol("4"), mic_flip),
         ]
         for k, t in enumerate(tiles):
             self.grid.attach(t, k % 2, k // 2, 1, 1)
@@ -563,6 +563,13 @@ class Control(side.SidePanel):
         Gdk.Display.get_default().flush()
         bg(*cmd)
         self.quit()
+
+    def pavucontrol(self, tab):
+        # i3 parks every pavucontrol window in the scratchpad (Super+p,
+        # bin/scratch), so started plainly it opened out of sight and the
+        # gear seemed to do nothing (his report, 24 Dec 2026). bin/scratch
+        # starts it if need be and shows it.
+        self.leave(os.path.join(DOTS, "bin/scratch"), "pulseaudio", "pavucontrol", "-t", tab)
 
     def show_wifi(self):
         if self.netbox.get_children():
@@ -645,7 +652,7 @@ class Control(side.SidePanel):
         gear.get_style_context().add_class("ic")
         gear.add(icon("emblem-system-symbolic", 14))
         gear.set_tooltip_text("Sound settings")
-        gear.connect("clicked", lambda *_: self.leave("pavucontrol", "-t", "3"))
+        gear.connect("clicked", lambda *_: self.pavucontrol("3"))
         out.pack_end(gear, False, False, 0)
         self.soundbox.pack_start(out, False, False, 0)
         self.soundbox.pack_start(self.slider("microphone-sensitivity-muted-symbolic" if mm else "audio-input-microphone-symbolic",
