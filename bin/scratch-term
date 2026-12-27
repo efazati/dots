@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""$mod+x: the drop-down terminal (instance scratchpad_term), out or away.
+
+The binding used to be one i3-msg: `[instance=scratchpad_term] scratchpad
+show, resize set 90 ppt 85 ppt, move position center`. With two drop-downs
+open the criteria matched both, and the resize also landed on the one going
+back into the scratchpad, sized against that hidden workspace: on 27 Dec 2026
+it came back 3840x2160 on a 1920x1080 screen. So the size is set here, after
+the toggle, and only on a drop-down that is actually on screen.
+"""
+import json, os, subprocess, sys
+
+def i3(*a):
+    return subprocess.run(["i3-msg", *a], capture_output=True, text=True).stdout
+
+def terms():
+    found = []
+    def walk(n, ws=""):
+        if n.get("type") == "workspace":
+            ws = n.get("name", "")
+        if (n.get("window_properties") or {}).get("instance") == "scratchpad_term":
+            found.append((n["id"], ws))
+        for k in n.get("nodes", []) + n.get("floating_nodes", []):
+            walk(k, ws)
+    walk(json.loads(i3("-t", "get_tree")))
+    return found
+
+if not terms():
+    os.execv(os.path.expanduser("~/bin/term"), ["term", "--scratch"])
+i3("-q", "[instance=scratchpad_term] scratchpad show")
+for cid, ws in terms():
+    if ws != "__i3_scratch":
+        i3("-q", f"[con_id={cid}] resize set 90 ppt 85 ppt, move position center")

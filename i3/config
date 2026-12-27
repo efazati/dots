@@ -376,7 +376,7 @@ focus_follows_mouse yes
 # Scratchpad: $mod+x toggles a dropdown terminal (launched on first use).
 # [-] keeps pgrep from finding this very sh -c, whose text holds the pattern.
 for_window [instance="scratchpad_term"] floating enable, resize set 90 ppt 85 ppt, move position center, move scratchpad, scratchpad show
-bindsym $mod+x exec --no-startup-id "pgrep -f '[-]-x11-instance-name=scratchpad_term|^urxvt -name scratchpa[d]_term' >/dev/null && i3-msg '[instance=scratchpad_term] scratchpad show, resize set 90 ppt 85 ppt, move position center' || ~/bin/term --scratch"
+bindsym $mod+x exec --no-startup-id ~/projects/dots/bin/scratch-term
 
 ## Thunar: $mod+v or $mod+Shift+v opens it on first use, then toggles it in/out of view
 # Only the main window (role Thunar-<id>). Copy progress, rename and properties

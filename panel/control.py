@@ -447,10 +447,6 @@ def icon(name, size=16):
     return l
 
 
-def screens_of(outs):
-    return [o["name"] for o in outs if not re.match(r"(eDP|LVDS)", o["name"])]
-
-
 def rounded(cr, x, y, w, h, r):
     r = min(r, w / 2, h / 2)
     cr.new_sub_path()
@@ -937,13 +933,9 @@ class Control(side.SidePanel):
                 grid.attach(b, k % 3, k // 3, 1, 1)
             box.pack_start(grid, False, False, 0)
 
-        # the old one-tap layouts, for a monitor no saved layout knows
-        # (someone's TV): only while an external one is plugged in
-        if screens_of(outs):
-            box.pack_start(self.pill([("right", "Extend", "nf:f037a"), ("mirror", "Mirror", "nf:f018f"),
-                                      ("external", "Only it", "nf:f0379"), ("laptop", "Laptop", "nf:f0322")],
-                                     None, lambda k: self.leave(os.path.join(DOTS, "bin/screen-layout"), k)),
-                           False, False, 0)
+        # Only the saved layouts are picked here (his ask, 27 Dec 2026): the
+        # one-tap Extend / Mirror guesses went; anything new is arranged in
+        # arandr and saved there, and then it is one of these.
         return box
 
     def apply_layout(self, lay):
