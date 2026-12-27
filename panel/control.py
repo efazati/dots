@@ -8,7 +8,8 @@ top-right hot corner first; he wanted it on the icon, where power was.
     click opens the app for it, the switch turns it on or off, a right
     click on Wi-Fi lists the networks here
   volume with the output device, the microphone, the screen's brightness
-  keyboard layout, screen layout, power profile
+  the displays as arandr draws them, and arandr's saved layouts to load
+  keyboard layout, power profile
   what Spotify (or another player) plays
   lock, suspend, log out, restart, shut down; the last three ask once more
 
@@ -16,7 +17,7 @@ Every value is read when it opens: these are the machine's own tools
 (nmcli, bluetoothctl, pactl, xbacklight, xset, system76-power, playerctl),
 nothing is kept in between. How it opens and closes is panel/side.py's.
 """
-import ctypes, datetime, glob, os, re, signal, subprocess, sys
+import ctypes, datetime, glob, math, os, re, signal, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import side
@@ -50,78 +51,99 @@ except OSError:
     sys.exit(0)
 
 CSS = b"""
-.cc { padding: 14px 14px 12px 14px; }
-.cc-time { color: #F2F4F8; font-size: 22pt; font-weight: 300; font-feature-settings: "tnum"; }
-.cc-date { color: #8B93A1; font-size: 9pt; }
-.batt { color: #A3D977; font-weight: bold; }
+/* Since 27 Dec 2026, his "the colours are not pretty": one dark surface
+   with depth by lightness instead of an outline round every box, and one
+   accent, the bar's own gold (polybar's primary), where the old blue
+   gradients matched nothing else on the desktop. Colour elsewhere is only
+   for meaning: battery, a muted mic, the power buttons on hover. */
+window { background: #0F1115; }
+window.drop { border: 1px solid #1E222A; border-top: none; border-radius: 0 0 0 16px; }
+.cc { padding: 16px 14px 14px 14px; }
+.cc-time { color: #F5F6F8; font-size: 26pt; font-weight: 300; font-feature-settings: "tnum"; }
+.cc-date { color: #7D8595; font-size: 9pt; }
+.batt { color: #A3D977; font-weight: bold; font-size: 11pt; }
 .batt.low { color: #EF6B73; }
-.batt-sub { color: #8B93A1; font-size: 8pt; }
+.batt-sub { color: #7D8595; font-size: 8pt; }
 
-.tile { background: #1C1F26; border: 1px solid #2E333D; border-radius: 14px; }
-.tile.on { background-image: linear-gradient(150deg, #243a5c, #1e2a3f); border-color: #35527d; }
-.tile-body { background: none; border: none; box-shadow: none; text-shadow: none; padding: 9px 4px 9px 10px;
-             border-radius: 14px; }
-.tile-body:hover { background: rgba(255,255,255,0.04); }
-.tile-ic { background: #2A2F3A; border-radius: 15px; min-width: 30px; min-height: 30px; }
-.tile-ic .gl { color: #B8BFCC; }
-.tile.on .tile-ic { background: #6CB6FF; }
-.tile.on .tile-ic .gl { color: #0E1420; }
-.tile-name { color: #E6E9EF; font-weight: bold; font-size: 9pt; }
-.tile-sub { color: #8B93A1; font-size: 8pt; }
-.tile.on .tile-sub { color: #A9C6EE; }
-switch { background: #2E333D; border: none; border-radius: 11px; min-width: 34px; min-height: 18px; box-shadow: none; }
-switch:checked { background: #6CB6FF; }
-switch slider { background: #E6E9EF; border: none; border-radius: 9px; min-width: 16px; min-height: 16px;
+.tile { background: #181B21; border-radius: 16px; }
+.tile.on { background: #21242B; }
+.tile-body { background: none; border: none; box-shadow: none; text-shadow: none; padding: 10px 4px 10px 10px;
+             border-radius: 16px; }
+.tile-body:hover { background: rgba(255,255,255,0.035); }
+.tile-ic { background: #23272F; border-radius: 16px; min-width: 32px; min-height: 32px; }
+.tile-ic .gl { color: #9AA2B1; }
+.tile.on .tile-ic { background: #F0C674; }
+.tile.on .tile-ic .gl { color: #1A1406; }
+.tile-name { color: #ECEEF2; font-weight: bold; font-size: 9pt; }
+.tile-sub { color: #7D8595; font-size: 8pt; }
+.tile.on .tile-sub { color: #C9B07A; }
+switch { background: #2A2E37; border: none; border-radius: 10px; min-width: 30px; min-height: 16px; box-shadow: none; }
+switch:checked { background: #F0C674; }
+switch slider { background: #ECEEF2; border: none; border-radius: 8px; min-width: 14px; min-height: 14px;
                 margin: 1px; box-shadow: none; }
+switch:checked slider { background: #1A1406; }
 switch image { color: transparent; }
 
-.box { background: #1A1D24; border: 1px solid #262B35; border-radius: 14px; padding: 10px 12px; }
-.row-name { color: #8B93A1; font-size: 8pt; font-weight: bold; letter-spacing: 1px; }
-scale trough { min-height: 6px; background: #2E333D; border-radius: 3px; border: none; }
-scale highlight { background-image: linear-gradient(90deg, #4f8fd6, #6CB6FF); border-radius: 3px; }
-scale slider { min-width: 16px; min-height: 16px; background: #F2F4F8; border-radius: 8px; border: none;
-               box-shadow: 0 1px 3px rgba(0,0,0,0.5); margin: -6px 0; }
-.pct { color: #B8BFCC; font-size: 9pt; font-feature-settings: "tnum"; min-width: 34px; }
-.ic { background: none; border: none; box-shadow: none; padding: 2px; color: #B8BFCC; }
-.ic:hover { color: #E6E9EF; }
+.box { background: #181B21; border-radius: 16px; padding: 12px 12px; }
+.row-name { color: #6B7383; font-size: 7.5pt; font-weight: bold; letter-spacing: 1px; }
+.row-head .gl { color: #6B7383; }
+scale trough { min-height: 8px; background: #2A2E37; border-radius: 4px; border: none; }
+scale highlight { background: #F0C674; border-radius: 4px; }
+scale slider { min-width: 14px; min-height: 14px; background: #F5F6F8; border-radius: 7px; border: none;
+               box-shadow: 0 1px 4px rgba(0,0,0,0.6); margin: -4px 0; }
+.pct { color: #9AA2B1; font-size: 8.5pt; font-feature-settings: "tnum"; min-width: 34px; }
+.ic { background: none; border: none; box-shadow: none; padding: 2px; color: #9AA2B1; border-radius: 8px; }
+.ic:hover { color: #F5F6F8; background: rgba(255,255,255,0.05); }
 .ic.muted { color: #EF6B73; }
 
-.pill { background: #111318; border: 1px solid #262B35; border-radius: 10px; padding: 3px; }
-.pseg { background: none; border: none; border-radius: 7px; padding: 4px 6px; color: #8B93A1; font-size: 9pt;
+.pill { background: #111318; border-radius: 11px; padding: 3px; }
+.pseg { background: none; border: none; border-radius: 8px; padding: 5px 6px; color: #7D8595; font-size: 9pt;
         box-shadow: none; text-shadow: none; }
-.pseg:hover { color: #E6E9EF; background: #1C1F26; }
-.pseg.on { background-image: linear-gradient(160deg, #6CB6FF, #4f8fd6); color: #0E1420; font-weight: bold;
-           box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
-.pseg.on .gl { color: #0E1420; }
-.pseg:disabled { color: #3c424e; }
+.pseg:hover { color: #ECEEF2; background: #1E2128; }
+.pseg.on { background: #2A2E37; color: #F5F6F8; font-weight: bold; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+.pseg.on .gl { color: #F0C674; }
+.pseg:disabled { color: #3A3F4A; }
 
-.net { background: none; border: none; box-shadow: none; padding: 4px 6px; border-radius: 8px; }
-.net:hover { background: #262A33; }
-.net-name { color: #E6E9EF; font-size: 9pt; }
-.net-sub { color: #8B93A1; font-size: 8pt; }
+.net { background: none; border: none; box-shadow: none; padding: 5px 6px; border-radius: 9px; }
+.net:hover { background: #22262E; }
+.net-name { color: #ECEEF2; font-size: 9pt; }
+.net-sub { color: #7D8595; font-size: 8pt; }
 
-.np-title { color: #E6E9EF; font-weight: bold; }
-.np-artist { color: #8B93A1; font-size: 9pt; }
-.np-where { color: #6CB6FF; font-size: 8pt; }
+/* displays: the arrangement as arandr draws it, and its saved layouts */
+.mon-map { background: #111318; border-radius: 12px; }
+.mon-map:hover { background: #14171C; }
+.lay { background: #111318; border: 1px solid transparent; border-radius: 12px; padding: 6px 6px 5px 6px;
+       box-shadow: none; text-shadow: none; }
+.lay:hover { background: #1E2128; }
+.lay.on { background: #1E2128; border-color: #F0C674; }
+.lay:disabled { opacity: 0.38; }
+.lay-name { color: #C3C8D2; font-size: 8pt; }
+.lay.on .lay-name { color: #F0C674; font-weight: bold; }
+.link { background: none; border: none; box-shadow: none; text-shadow: none; padding: 1px 6px; border-radius: 7px;
+        color: #9AA2B1; font-size: 8pt; }
+.link:hover { color: #F0C674; background: rgba(240,198,116,0.08); }
+.link .gl { color: inherit; }
+
+.np-title { color: #ECEEF2; font-weight: bold; }
+.np-artist { color: #7D8595; font-size: 9pt; }
+.np-where { color: #C9B07A; font-size: 8pt; }
 .np-where.away { color: #F5A65B; }
 .np-body { background: none; border: none; box-shadow: none; padding: 0; text-shadow: none; }
-.np-body:hover .np-title { color: #6CB6FF; }
+.np-body:hover .np-title { color: #F0C674; }
 
 .pw-row { margin-top: 2px; }
 .pw { background: none; border: none; box-shadow: none; text-shadow: none; padding: 2px 0; }
-.pw-disc { border-radius: 21px; min-width: 42px; min-height: 42px; background: #1C1F26; border: 1px solid #2E333D; }
-.pw-name { color: #8B93A1; font-size: 7pt; }
-.pw-lock .pw-disc .gl { color: #6CB6FF; }
-.pw-sleep .pw-disc .gl { color: #C792EA; }
-.pw-out .pw-disc .gl { color: #F5A65B; }
-.pw-boot .pw-disc .gl { color: #F0C674; }
+.pw-disc { border-radius: 22px; min-width: 44px; min-height: 44px; background: #181B21; }
+.pw-disc .gl { color: #9AA2B1; }
+.pw-name { color: #6B7383; font-size: 7.5pt; }
+.pw:hover .pw-name { color: #ECEEF2; }
+.pw-lock:hover .pw-disc { background: #1B2533; } .pw-lock:hover .pw-disc .gl { color: #6CB6FF; }
+.pw-sleep:hover .pw-disc { background: #251F2E; } .pw-sleep:hover .pw-disc .gl { color: #C792EA; }
+.pw-out:hover .pw-disc { background: #2C2319; } .pw-out:hover .pw-disc .gl { color: #F5A65B; }
+.pw-boot:hover .pw-disc { background: #2A2619; } .pw-boot:hover .pw-disc .gl { color: #F0C674; }
 .pw-off .pw-disc .gl { color: #EF6B73; }
-.pw-lock:hover .pw-disc { background: #1d2a3d; border-color: #6CB6FF; }
-.pw-sleep:hover .pw-disc { background: #2a2236; border-color: #C792EA; }
-.pw-out:hover .pw-disc { background: #33281c; border-color: #F5A65B; }
-.pw-boot:hover .pw-disc { background: #322d1c; border-color: #F0C674; }
-.pw-off:hover .pw-disc { background: #3a1f24; border-color: #EF6B73; }
-.pw.ask .pw-disc { background: #EF6B73; border-color: #EF6B73; }
+.pw-off:hover .pw-disc { background: #301B1F; }
+.pw.ask .pw-disc { background: #EF6B73; }
 .pw.ask .pw-disc .gl { color: #1C1F26; }
 .pw.ask .pw-name { color: #EF6B73; font-weight: bold; }
 """
@@ -250,9 +272,53 @@ def layouts():
     return m.group(1).split(",") if m else ["us"]
 
 
-def screens():
-    con = re.findall(r"^(\S+) connected", sh("xrandr", "--query"), re.M)
-    return [c for c in con if not re.match(r"(eDP|LVDS)", c)]
+def outputs():
+    """Every connected output: its name, whether it is primary, and where it
+    sits (x, y, w, h), or None for one that is connected and off."""
+    out = []
+    for m in re.finditer(r"^(\S+) connected( primary)?(?: (\d+)x(\d+)\+(\d+)\+(\d+))?", sh("xrandr", "--query"), re.M):
+        geo = tuple(int(m.group(i)) for i in (5, 6, 3, 4)) if m.group(3) else None
+        out.append({"name": m.group(1), "primary": bool(m.group(2)), "geo": geo})
+    return out
+
+
+# arandr's saved layouts: each is a shell script of one xrandr call, which
+# is read here for what it turns on and where, so the panel can draw it,
+# say which one is in use, and refuse one whose monitors are not plugged in
+# (2mon.sh turns the laptop off: run without its two monitors, it would
+# leave no screen at all).
+LAYOUT_DIR = os.environ.get("SCREENLAYOUT_DIR", os.path.expanduser("~/.screenlayout"))
+
+
+def saved_layouts():
+    found = []
+    for path in sorted(glob.glob(os.path.join(LAYOUT_DIR, "*.sh"))):
+        try:
+            text = open(path).read()
+        except OSError:
+            continue
+        outs = []
+        for chunk in re.split(r"\s--output\s+", " " + text)[1:]:
+            name = chunk.split()[0]
+            mode = re.search(r"--mode\s+(\d+)x(\d+)", chunk)
+            pos = re.search(r"--pos\s+(\d+)x(\d+)", chunk)
+            if "--off" in chunk.split() or not mode:
+                continue
+            x, y = (int(pos.group(1)), int(pos.group(2))) if pos else (0, 0)
+            outs.append({"name": name, "primary": "--primary" in chunk.split(),
+                         "geo": (x, y, int(mode.group(1)), int(mode.group(2)))})
+        if outs:
+            found.append({"path": path, "name": os.path.basename(path)[:-3].replace("-", " ").replace("_", " "),
+                          "outs": outs})
+    return found
+
+
+def layout_key(outs):
+    return sorted((o["name"], o["geo"]) for o in outs if o["geo"])
+
+
+def nice_output(name):
+    return "Laptop" if re.match(r"(eDP|LVDS)", name) else name
 
 
 def profile():
@@ -381,6 +447,80 @@ def icon(name, size=16):
     return l
 
 
+def screens_of(outs):
+    return [o["name"] for o in outs if not re.match(r"(eDP|LVDS)", o["name"])]
+
+
+def rounded(cr, x, y, w, h, r):
+    r = min(r, w / 2, h / 2)
+    cr.new_sub_path()
+    for cx, cy, a in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180)):
+        cr.arc(cx, cy, r, math.radians(a), math.radians(a + 90))
+    cr.close_path()
+
+
+def rgb(h, a=1.0):
+    return int(h[1:3], 16) / 255, int(h[3:5], 16) / 255, int(h[5:7], 16) / 255, a
+
+
+def draw_layout(widget, cr, outs, idle, big=False):
+    """Monitors as arandr shows them: each a rectangle at its place, to
+    scale, the primary one in the bar's gold. big adds the names and modes,
+    and the connected but unused outputs as dashed outlines to the right."""
+    W, H = widget.get_allocated_width(), widget.get_allocated_height()
+    pad = 12 if big else 3
+    if not outs:
+        return
+    x0 = min(o["geo"][0] for o in outs); y0 = min(o["geo"][1] for o in outs)
+    x1 = max(o["geo"][0] + o["geo"][2] for o in outs); y1 = max(o["geo"][1] + o["geo"][3] for o in outs)
+    spare = 70 if big and idle else 0
+    scale = min((W - 2 * pad - spare) / max(x1 - x0, 1), (H - 2 * pad) / max(y1 - y0, 1))
+    ox = (W - spare - (x1 - x0) * scale) / 2
+    oy = (H - (y1 - y0) * scale) / 2
+    gap = 3 if big else 1.5
+    for o in outs:
+        x, y, w, h = o["geo"]
+        rx, ry = ox + (x - x0) * scale + gap / 2, oy + (y - y0) * scale + gap / 2
+        rw, rh = w * scale - gap, h * scale - gap
+        rounded(cr, rx, ry, rw, rh, 6 if big else 2.5)
+        cr.set_source_rgba(*rgb("#2A2C30" if o["primary"] else "#23262E"))
+        cr.fill_preserve()
+        cr.set_line_width(1.5 if big else 1)
+        cr.set_source_rgba(*rgb("#F0C674" if o["primary"] else "#454B57"))
+        cr.stroke()
+        if big:
+            cr.select_font_face("Sans", 0, 1)
+            cr.set_font_size(11)
+            name = nice_output(o["name"])
+            ext = cr.text_extents(name)
+            cr.set_source_rgba(*rgb("#F0C674" if o["primary"] else "#ECEEF2"))
+            cr.move_to(rx + (rw - ext.width) / 2 - ext.x_bearing, ry + rh / 2 - 2)
+            cr.show_text(name)
+            cr.select_font_face("Sans", 0, 0)
+            cr.set_font_size(9)
+            sub = f"{w}×{h}" + (" · primary" if o["primary"] else "")
+            ext = cr.text_extents(sub)
+            cr.set_source_rgba(*rgb("#7D8595"))
+            cr.move_to(rx + (rw - ext.width) / 2 - ext.x_bearing, ry + rh / 2 + 12)
+            cr.show_text(sub)
+    if big and idle:
+        cr.set_dash([3, 3])
+        bx = W - spare + 4
+        bh = min(26, (H - 2 * pad - 6 * (len(idle) - 1)) / len(idle))
+        for k, o in enumerate(idle):
+            by = (H - len(idle) * bh - 6 * (len(idle) - 1)) / 2 + k * (bh + 6)
+            rounded(cr, bx, by, spare - 16, bh, 5)
+            cr.set_source_rgba(*rgb("#4A505C"))
+            cr.set_line_width(1)
+            cr.stroke()
+            cr.set_font_size(8.5)
+            ext = cr.text_extents(nice_output(o["name"]))
+            cr.set_source_rgba(*rgb("#7D8595"))
+            cr.move_to(bx + (spare - 16 - ext.width) / 2 - ext.x_bearing, by + bh / 2 + 3)
+            cr.show_text(nice_output(o["name"]))
+        cr.set_dash([])
+
+
 class Control(side.SidePanel):
     def __init__(self):
         # Stays until a click outside or Escape (his ask): it is used, not
@@ -409,6 +549,7 @@ class Control(side.SidePanel):
         self.netbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.col.pack_start(self.netbox, False, False, 0)
         self.col.pack_start(self.sound(), False, False, 0)
+        self.col.pack_start(self.displays(), False, False, 0)
         self.col.pack_start(self.settings(), False, False, 0)
         np = self.nowplaying()
         if np:
@@ -721,12 +862,6 @@ class Control(side.SidePanel):
         self.setbox.pack_start(self.segs("KEYBOARD", "input-keyboard-symbolic",
                                          [(i, names.get(l, l.upper())) for i, l in enumerate(lays)], kb_group(),
                                          lambda g: (kb_set(g), self.fill_settings())), False, False, 0)
-        ext = first(screens)
-        self.setbox.pack_start(self.segs("SCREEN", "video-display-symbolic",
-                                         [("laptop", "Laptop", "nf:f0322"), ("external", "Monitor", "nf:f0379"),
-                                          ("right", "Extend", "nf:f037a"), ("mirror", "Mirror", "nf:f018f")],
-                                         None, lambda k: self.leave(os.path.join(DOTS, "bin/screen-layout"), k),
-                                         enabled=bool(ext)), False, False, 0)
         prof = first(profile)
         if prof:
             self.setbox.pack_start(self.segs("POWER MODE", "power-profile-balanced-symbolic",
@@ -736,6 +871,87 @@ class Control(side.SidePanel):
                                              lambda k: (sh("system76-power", "profile", k, timeout=8),
                                                         self.fill_settings())), False, False, 0)
         self.setbox.show_all()
+
+    # -- displays: the arrangement and arandr's saved layouts (his ask, 27
+    # Dec 2026: he lives in arandr; the four fixed buttons that were here
+    # guessed at one monitor and knew nothing of the layouts he had saved)
+
+    def displays(self):
+        box = boxed(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8))
+        outs = first(outputs)
+        saved = first(saved_layouts)
+        head = Gtk.Box(spacing=6)
+        head.get_style_context().add_class("row-head")
+        head.pack_start(icon("video-display-symbolic", 13), False, False, 0)
+        head.pack_start(label("DISPLAYS", "row-name", wrap=False), True, True, 0)
+        arr = Gtk.Button()
+        arr.get_style_context().add_class("link")
+        inner = Gtk.Box(spacing=4)
+        inner.pack_start(icon("emblem-system-symbolic", 12), False, False, 0)
+        inner.pack_start(Gtk.Label(label="Arrange"), False, False, 0)
+        arr.add(inner)
+        arr.set_tooltip_text("Open arandr")
+        arr.connect("clicked", lambda *_: self.leave("arandr"))
+        head.pack_end(arr, False, False, 0)
+        box.pack_start(head, False, False, 0)
+
+        # The live arrangement, drawn the way arandr draws it; a click on
+        # it opens arandr to change it.
+        live = [o for o in outs if o["geo"]]
+        area = Gtk.DrawingArea()
+        area.set_size_request(-1, 112)
+        area.connect("draw", lambda w, cr: draw_layout(w, cr, live, [o for o in outs if not o["geo"]], big=True))
+        ev = Gtk.EventBox()
+        ev.add(area)
+        ev.get_style_context().add_class("mon-map")
+        ev.set_tooltip_text("Open arandr")
+        ev.connect("button-release-event", lambda *_: self.leave("arandr"))
+        box.pack_start(ev, False, False, 0)
+
+        if saved:
+            now = layout_key(live)
+            connected = {o["name"] for o in outs}
+            grid = Gtk.Grid(column_spacing=6, row_spacing=6, column_homogeneous=True)
+            for k, lay in enumerate(saved):
+                b = Gtk.Button()
+                b.get_style_context().add_class("lay")
+                missing = [o["name"] for o in lay["outs"] if o["name"] not in connected]
+                if layout_key(lay["outs"]) == now:
+                    b.get_style_context().add_class("on")
+                col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+                thumb = Gtk.DrawingArea()
+                thumb.set_size_request(-1, 34)
+                thumb.connect("draw", lambda w, cr, o=lay["outs"]: draw_layout(w, cr, o, []))
+                col.pack_start(thumb, False, False, 0)
+                n = label(lay["name"], "lay-name", wrap=False)
+                n.set_xalign(0.5)
+                col.pack_start(n, False, False, 0)
+                b.add(col)
+                if missing:
+                    b.set_sensitive(False)
+                    b.set_tooltip_text("Not plugged in: " + ", ".join(missing))
+                else:
+                    b.set_tooltip_text(" + ".join(f"{nice_output(o['name'])} {o['geo'][2]}x{o['geo'][3]}"
+                                                  for o in lay["outs"]))
+                    b.connect("clicked", lambda *_, l=lay: self.apply_layout(l))
+                grid.attach(b, k % 3, k // 3, 1, 1)
+            box.pack_start(grid, False, False, 0)
+
+        # the old one-tap layouts, for a monitor no saved layout knows
+        # (someone's TV): only while an external one is plugged in
+        if screens_of(outs):
+            box.pack_start(self.pill([("right", "Extend", "nf:f037a"), ("mirror", "Mirror", "nf:f018f"),
+                                      ("external", "Only it", "nf:f0379"), ("laptop", "Laptop", "nf:f0322")],
+                                     None, lambda k: self.leave(os.path.join(DOTS, "bin/screen-layout"), k)),
+                           False, False, 0)
+        return box
+
+    def apply_layout(self, lay):
+        # As bin/screen-layout does after a change: polybar again, so each
+        # screen gets its bars and the tray lands on the primary one.
+        bar = os.path.expanduser("~/.config/polybar/launch.sh")
+        self.leave("sh", "-c", f'sh "$0" && sleep 1 && notify-send -a Screens -t 2000 "$1"; '
+                               f'[ -x "{bar}" ] && setsid "{bar}" >/dev/null 2>&1', lay["path"], lay["name"])
 
     # -- now playing
 
@@ -886,7 +1102,7 @@ class Control(side.SidePanel):
 
 READS = [(wifi, ()), (bluetooth, ()), (vpn, ()), (sh, ("dunstctl", "is-paused")), (caffeine, ()),
          (volume, ("source",)), (volume, ("sink",)), (sinks, ()), (battery, ()), (layouts, ()),
-         (screens, ()), (profile, ()), (player, ()), (brightness, ())]
+         (outputs, ()), (saved_layouts, ()), (profile, ()), (player, ()), (brightness, ())]
 POOL = ThreadPoolExecutor(8)
 
 
