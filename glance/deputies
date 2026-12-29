@@ -4,5 +4,5 @@
 # its login. A machine with a list of its own keeps it in
 # ~/.config/glance/deputies instead. Names, never LAN addresses: this repo is
 # public and CI fails on one, even in a comment.
-Deputy   deputy@deputy-blade       efazati   https://deputy.efazati.org:7720
+Deputy   deputy@deputy             efazati   https://deputy.efazati.org:7720
 ISC      efazati@isc.efazati.org   efazati   https://isc.efazati.org:7720
