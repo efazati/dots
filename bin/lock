@@ -5,6 +5,10 @@
 # is not in Arch's repos at all. The layout goes back to us,ir first so the
 # password is typed in the layout it was set in. Extra arguments go to
 # i3lock (xss-lock passes -n, to hold suspend until the lock is up).
+# -k writes the layout (English (US) / Persian) in the ring once a key is
+# pressed. An i3lock too old to know -k would exit without locking, so it
+# is only passed when the usage line lists it.
 DOTS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 setxkbmap -layout us,ir
+case $(i3lock --help 2>&1) in *"[-k]"*) set -- -k "$@" ;; esac
 exec i3lock -t -i "$DOTS/images/lock.png" "$@"
