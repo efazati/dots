@@ -41,7 +41,6 @@ deps=(  "rofi         rofi              rofi"
         "jq           jq                jq"
         "flameshot    flameshot         flameshot"
         "i3lock       i3lock            i3lock"
-        "xss-lock     xss-lock          xss-lock"
         "xset         xorg-xset         x11-xserver-utils"
         "pip3         python-pip        python3-pip" )
 

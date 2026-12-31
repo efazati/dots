@@ -117,6 +117,9 @@ gsettings set $SHELL_KB toggle-application-view "['<Super>space', '<Super>a']"
 gsettings set $SHELL_KB show-screenshot-ui "['Print', '<Super>b']"
 gsettings set $SHELL_KB toggle-quick-settings "[]"
 gsettings set $MEDIA screensaver "['<Super>l', '<Super><Control>q']"
+# Nothing locks by itself, on idle or on suspend; the key above still does.
+gsettings set org.gnome.desktop.screensaver lock-enabled false
+gsettings set org.gnome.desktop.screensaver ubuntu-lock-on-suspend false 2>/dev/null || true
 gsettings set $MEDIA logout "['<Super><Control>l']"
 gsettings set $MEDIA volume-up "['<Super>Prior']"
 gsettings set $MEDIA volume-down "['<Super>Next']"

@@ -453,10 +453,10 @@ exec --no-startup-id "chromium"
 # the service and its window when it is wanted.
 # exec --no-startup-id "gromit-mpx"
 #exec --no-startup-id "google-chrome"
-# No lock on idle (his ask, 21 Dec): X's screensaver timer is off, so xss-lock
-# only locks before suspend, through ~/bin/lock. $mod+l still locks by hand.
+# Nothing locks by itself (his ask, 21 and 31 Dec): X's screensaver timer is
+# off and xss-lock is gone, so waking from suspend is unlocked too. $mod+l
+# locks by hand.
 exec --no-startup-id xset s off
-exec --no-startup-id xss-lock --transfer-sleep-lock -- ~/bin/lock -n
 
 # --- VLC overlay: see-through over everything (picom), one key in and out: $mod+Shift+u
 exec_always --no-startup-id "pgrep -x picom >/dev/null || picom -b --config ~/.config/picom/picom.conf"
