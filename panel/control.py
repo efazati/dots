@@ -676,8 +676,7 @@ class Control(side.SidePanel):
             # the notifications themselves are behind do not disturb
             self.tile("notifications-disabled-symbolic", "Silent", "Notifications held" if dnd else "Notifications on", dnd,
                       lambda: self.leave(os.path.join(DOTS, "dunst/notify-panel.py")), dnd_flip),
-            # caffeine: no blanking or sleep while it is on (xss-lock locks
-            # on the screen saver, so this keeps the lock off too)
+            # caffeine: no blanking or sleep while it is on
             self.tile("night-light-symbolic", "Caffeine", "Screen stays on" if caf else "Off", caf, caf_flip, caf_flip),
             self.tile("microphone-sensitivity-muted-symbolic" if micmuted else "audio-input-microphone-symbolic",
                       "Microphone", "Muted" if micmuted else "Live", not micmuted,
